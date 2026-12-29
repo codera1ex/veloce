@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "base": "687227f6b9ca55c104f543c5415dd01c9db9fd31",
+  "files": [
+    {
+      "path": "infrastructure/website-private/control.mjs",
+      "change": "M",
+      "sha256": "d39fe67200d9cb65de945be2bde7f001d2f74da19380583b97ad922c95e204fb"
+    },
+    {
+      "path": "infrastructure/website-private/database.mjs",
+      "change": "M",
+      "sha256": "f03144d77fd81fa6bb28033edf19b0cc6abe50bd094db8db9ccda03ee8189ece"
+    },
+    {
+      "path": "infrastructure/website-private/review-v3/lifecycle.mjs",
+      "change": "A",
+      "sha256": "48bfa8cf66d587ceea0a9a5d48e53eb6cb0b2707818de883283e1246e5ca3ecd"
+    },
+    {
+      "path": "infrastructure/website-private/review-v3/lifecycle.test.mjs",
+      "change": "A",
+      "sha256": "6c8d09980a53d08ba89a5ab164c9fe7f4b42b6bc6c448950da369511033e1fd6"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+	auto_https off
+}
+
+import routes.caddy
+
+http://marketing.localhost:80 {
+	import marketing_routes
+}
+
+http://admin.localhost:80 {
+	import admin_routes
+}
+
+http://app.localhost:80 {
+	import gym_routes
+}
+
+:80 {
+	respond 404
+}

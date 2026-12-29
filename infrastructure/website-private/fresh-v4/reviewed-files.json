@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "base": "babb519d6ad207c70ed3e797c2a0e8466c646bb0",
+  "files": [
+    {
+      "path": "infrastructure/website-private/control.mjs",
+      "change": "M",
+      "sha256": "1cf6672f75917db414015d49390cc0ecd80d150006513aec4e585250c1e7c712"
+    },
+    {
+      "path": "infrastructure/website-private/database.mjs",
+      "change": "M",
+      "sha256": "dfc2c12e3dc610a932ccee491370331bcf053a08ef588ec3cdaa1cea5e162275"
+    },
+    {
+      "path": "infrastructure/website-private/fresh-v4/contract.mjs",
+      "change": "A",
+      "sha256": "867bb1d7b402de4f3d8c88aa4b93292bb0264fcfb6f33f7713a8886616431954"
+    },
+    {
+      "path": "infrastructure/website-private/fresh-v4/contract.test.mjs",
+      "change": "A",
+      "sha256": "046eb3849555f8fa701610c40b0b41c07448ce477be454236739e6f60299e39f"
+    }
+  ]
+}

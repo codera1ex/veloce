@@ -1,0 +1,14 @@
+{
+  "name": "@gym-erp/migration-tool",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@gym-erp/database": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "migrate": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

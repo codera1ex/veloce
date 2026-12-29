@@ -1,0 +1,14 @@
+# Phase 3 ordinary preview UI audit and disposition
+
+Base exact `e54fa545498caa39e77e243d50bba74e917a39e0`, prior [CI 51836382691](https://github.com/codera1ex/saas/actions/runs/51836382691). Isolated follow-up only for marketing and synthetic Owner signup preview usability. No real signup, customer input, protected route/authority, registration submission, plan selection/publication, provider, RLS/role changes or Phase 5. Phase 1 Foundation lock and all previous refs/frozen documents preserved.
+
+| Ordinary finding | Correction and regression |
+|---|---|
+| UI-01, keyboard workflow | Source inspection: action controls unmounted or became disabled during the local receipt/choice/reset flow, without explicit focus continuation; the status region mounted only after the first action. Add a persistent polite status region and action-driven focus to first available example, reset, then show sample receipt. Initial page focus not changed. Playwright keyboard progression checks each focus transition and status. |
+| UI-02, sample state clarity | The same status text showed unqualified tenant NO_PLAN alongside separate hypothetical subscription PENDING_ACTIVATION. Render distinct immutable fictional receipt snapshot and explicitly separate hypothetical plan example; selection never changes receipt or represents verification or an actual choice. Browser regression checks both labels and disabled alternatives/reset. |
+| UI-03, unrelated accessible price | Marketing emitted a screen-reader-only ₹0.00 sample helper output outside the fixture cards. Repository search confirmed no test or scanner references the helper test ID/value; used display formatting still comes from the two visible synthetic fixture cards. Remove the irrelevant text, verify visible ₹599/₹999 example prices and absence of ₹0.00. |
+| Responsive preview | Exercise the existing preview at 320px, 390px and 1280px across the test flows; preserve one main, one H1 and no horizontal overflow, and preserve no signup form/non-radio inputs. |
+
+Local changed-file lint, marketing/gym TypeScript checks and actual two Next.js production builds passed. Local compiled HTTP initial render verified both synthetic prices, no unrelated price, persistent status region, unavailable label and no form. Local browser launch could not complete because installed Chromium wrapper had no executable; therefore no locally reproduced keyboard-focus or visual claim. Exact normal hosted Playwright execution is the authoritative interaction regression. No target, protected runtime or security testing performed.
+
+This is a synthetic UI quality improvement, not supported initial Owner onboarding issuance or real signup readiness. Existing [lifecycle disposition](PHASE2_3_LIFECYCLE_STEP3_4_DISPOSITION.md) remains OPEN; no real Admin custody/target role outcome, Owner writer/issuer, commercial terms or independent acceptance implied.

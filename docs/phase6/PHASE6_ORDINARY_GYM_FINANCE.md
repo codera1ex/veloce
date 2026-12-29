@@ -1,0 +1,20 @@
+# Phase 6 ordinary gym finance candidate
+
+Base: Phase 5 accepted ordinary engineering candidate `a4254b70b70c528d4fc6ec2e24d3d48b94a8be18`. Scope: a deterministic, fictional single-gym ledger and read-only finance preview. Prior phase refs, frozen architecture and Phase 1 Foundation lock remain intact. This is not a release, protected dashboard, database ledger, production accounting or authorization test.
+
+## Implemented
+- Exact canonical decimal-string INR paise; positive individual charges, payment allocations, expenses; maximum per individual 9223372036854775807, report aggregate magnitude at most 38 digits. No monetary conversion through JavaScript Number.
+- One positive synthetic charge per membership reference, exact price snapshot, agreed due date; explicit unique allocations sum to the full receipt amount, only the matching member's charges, no overcollection and no wallet. Dues at cutoff include older charges and split due-by-cutoff from all outstanding.
+- Immutable local receipts, single full reversal restoring every allocation, replacement only after reversal; deliberate manual review and no membership activation or state changes. Receipt deduplication and correction are local memory demonstrations only, not a durable posting service. Missing array entries reject rather than count as zero. Exact replay preserves canonical frozen state identity or normalizes a valid mutable copy into a fresh immutable state.
+- Immutable expense history, void and linked replacement as one local event, fixed original business date preserved in the replacement example. The report excludes a voided entry only after recorded cutoff, counts its replacement once.
+- Canonical UTC recorded timestamp, Asia/Kolkata date cutoff, half-open report window. Cash sums each receipt once; reversals use the reversal-date window. Expense restatement is distinct from collection correction; surplus = collections minus recorded expenses. No SaaS money. History remains in projection independent of expiry/archive; no actual membership-state mutation.
+- `/finance-preview` from the Gym Workforce shell, keyboard-selectable fictional windows, exact totals/history, no write forms or actual posting controls.
+
+## Reconciliation and ordinary checks
+Frozen FINANCIAL_RULES working example, paise: 10000 charge; receipt 4000 (due 6000), expense 1000, January surplus 3000. February reversal restores dues 10000 then 7000 replacement leaves due 3000. January collections stay 4000; February net collections 3000; combined net collection 7000, surplus 6000. Reversal-only window can be negative. An alternate correction of expense 1000→1200 restates only the expense at a later cutoff. 
+Tests: positive and partial/full flows, expanded multiple allocations, integer bounds, invalid amounts and shapes, exact replay and conflict, immutable/atomic local rejection, date/cutoff and future date checks, one reversal, expense void/replacement, historical due/receipt retention. Browser regression validates fixture window outcomes, keyboard navigation and narrow/wide layouts. The ordinary repeated 6000 example holds the first allocation and rejects a second sequential attempt; no claim of concurrent durable DB serialization.
+
+## Remaining
+Real Phase 6 schema/owning-service transaction, allocation locking, immutable audit and receipts, actual operator confirmation/manual reversal review, durable idempotency and authorized report scope, real financial and membership integration, actual protected Owner/Staff product routes. These remain disabled/unimplemented; no live financial processing, user provisioning, protected privilege changes, gateway or Phase 7 work. Actual acceptance depends on the prelaunch gates carried from earlier phases, including separate independent security/legal/operational evidence.
+
+Independent ordinary contract review identified P6-IND-001 (sparse amount arrays) and P6-IND-002 (mutable exact replay) on initial candidate; corrected with shared dense-history validation and deeply frozen canonical replay, plus ordinary regressions. Independent confirmation of this successor is separate from author tests.

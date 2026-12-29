@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "base": "4322d0d156a626679a8f67a758824a5c7b6fedc5",
+  "files": [
+    {
+      "path": "apps/worker/src/main.ts",
+      "change": "M",
+      "sha256": "51591e815fe57535641a26b20c1bb844fc393caa0ff3dba6a4c76d6829956e8d"
+    },
+    {
+      "path": "infrastructure/website-private/lifetime.mjs",
+      "change": "A",
+      "sha256": "7fa3a220c4a3e8418e025bdeb577ae4d5d73e19e15db3a239c325b198caf6ee2"
+    },
+    {
+      "path": "infrastructure/website-private/lifetime.test.mjs",
+      "change": "A",
+      "sha256": "6378aff401f7e559b2ad8d2e220860f149483b1fb239f4c79bdb4464dd4dd860"
+    },
+    {
+      "path": "infrastructure/website-private/listener.mjs",
+      "change": "M",
+      "sha256": "994ab7c9f5d08213deb1143779af7a086640725276d52808475bfbd7a11efbed"
+    },
+    {
+      "path": "infrastructure/website-private/services.mjs",
+      "change": "M",
+      "sha256": "f13b6584384bc0b2a21ffb81c6e35babb5faed1d6707ea78890f029b791c92bb"
+    },
+    {
+      "path": "packages/contracts/src/index.ts",
+      "change": "M",
+      "sha256": "c06651ea07c5cc76355b057e08cbc94107c71c339f80ce6b8a1edc10a3ae2025"
+    },
+    {
+      "path": "packages/contracts/src/member-own-read-fixture.ts",
+      "change": "A",
+      "sha256": "b380fbc5f4bc3130dec728fc4f7ac331b6ba90916bda4c41a3e78c420893fd95"
+    },
+    {
+      "path": "packages/database/src/synthetic-saas-gateway.ts",
+      "change": "A",
+      "sha256": "639d63aa8138a2ee6172731e8ca0ef25186cfde13065933d4801cdf32c6b3c8c"
+    },
+    {
+      "path": "packages/server/src/member-own-read-fixture.ts",
+      "change": "A",
+      "sha256": "320f5215a0cb2a2d1f66904afa5de67d05dd27a09194c2af47e460abacb874b9"
+    },
+    {
+      "path": "packages/server/src/onboarding.ts",
+      "change": "M",
+      "sha256": "f11e0e91df6ce4f0694fd98da8fc904ca05dec95af850ccc36bfa8215f3b93e8"
+    },
+    {
+      "path": "packages/server/src/synthetic-saas-gateway.ts",
+      "change": "A",
+      "sha256": "b5a798a9607817f4c7e7bb0b72451472c0354907ac665f76c7d2d52216be0680"
+    },
+    {
+      "path": "packages/server/src/worker.ts",
+      "change": "M",
+      "sha256": "327d6c0729d5d739a70a0c2e2b93f067d31da50a892f91c750d865226764d764"
+    },
+    {
+      "path": "tests/phase7/0001_fixture_gateway.sql",
+      "change": "A",
+      "sha256": "0d71c2c5dd873fc373760017c649861ce8c3fc782f09a33aca621b3d9ba41872"
+    },
+    {
+      "path": "tests/phase7/DOCKER-REHEARSAL.md",
+      "change": "A",
+      "sha256": "e740ab20fb1d809bcb66a717aacf96d1bf8676ed6aa9fda74892b22120618a94"
+    },
+    {
+      "path": "tests/phase7/README.md",
+      "change": "A",
+      "sha256": "c5483c22ff56618ff248ee4135a2b89695bdb409ed57dab66a780eb7074e778f"
+    },
+    {
+      "path": "tests/phase7/durable-gateway.mts",
+      "change": "A",
+      "sha256": "6a17426a6655bc9bf2892e30495d8955278d99d68e9acabad71bfa164890414c"
+    },
+    {
+      "path": "tests/phase7/native-docker-pg17.mts",
+      "change": "A",
+      "sha256": "5940d2ec2b496165a445519f4a52fcbbe8b6dbc8134721c1becee2c23d3e81bd"
+    },
+    {
+      "path": "tests/phase7/native-pg17.mts",
+      "change": "A",
+      "sha256": "f78b314e72cb4a29b8f3a9aed11f93ec0fbeba1a97959702c96d9355a5087f53"
+    },
+    {
+      "path": "tests/phase8/fixture/0001_fixture_only.sql",
+      "change": "A",
+      "sha256": "d3e363f0a0001b5bee29f60fa441cad91284bd840e5762e7342c772d48a4d2d9"
+    },
+    {
+      "path": "tests/phase8/fixture/README.md",
+      "change": "A",
+      "sha256": "b6a6840e49d19148960a802cbdd396575cb336708fcdc2e558a0f2ea69bf9369"
+    },
+    {
+      "path": "tests/phase8/fixture/drill.mts",
+      "change": "A",
+      "sha256": "c3cce00c3e5666ff586666fd70462310d2449f018403e8516f68bda57f5cee54"
+    },
+    {
+      "path": "tests/phase8/fixture/ledger.mts",
+      "change": "A",
+      "sha256": "5886d68e3f0ade4b60507746f68cfae12bb402dbe55420a7f517a1b0315533b4"
+    },
+    {
+      "path": "tests/phase8/fixture/native.mts",
+      "change": "A",
+      "sha256": "d38a44cb6eebe94ecd4129badd16d573bf3ea714155108bfc1039cf9fed5c60b"
+    },
+    {
+      "path": "tests/phase8/fixture/store.mts",
+      "change": "A",
+      "sha256": "47385daed058ccd4a655430d544024559e3f3fb54480d387660ec1ecc569f048"
+    },
+    {
+      "path": "tests/phase8/fixture/verify.sh",
+      "change": "A",
+      "sha256": "1dfdde7094cc27cb1757456cccd5b6732fa10691ce7f7da1a1dcf985c2fefe0c"
+    },
+    {
+      "path": "tests/phase8/fixture/wasm.mts",
+      "change": "A",
+      "sha256": "78c3b36343a1593b8b41540bf497b5dfc0736c34d3d135bea2394e8c48c43d63"
+    },
+    {
+      "path": "tests/phase9/README.md",
+      "change": "A",
+      "sha256": "acf4f5315c384ab079cf2285b205b86897dcf5b6b56f12a071b58b75f56f70e4"
+    },
+    {
+      "path": "tests/phase9/member-own-read.test.mts",
+      "change": "A",
+      "sha256": "1085e46d6250b52726270fa70712a92bbaa49c59ba9dfcc775994aab05cea241"
+    },
+    {
+      "path": "tests/remediation/gateway-cleanup.test.mts",
+      "change": "A",
+      "sha256": "dac0cbdb0514a709590af58b554de432afcc3e6be9867118dbc8b6b345410d8b"
+    },
+    {
+      "path": "tests/remediation/worker-onboarding.test.mts",
+      "change": "A",
+      "sha256": "ba0f436481ab26b5bb8d82a78e644002315a1f24cb3a1098e38bd251914610da"
+    },
+    {
+      "path": "tests/unit/phase3-private-composition.spec.ts",
+      "change": "M",
+      "sha256": "c888fb7c414dee1090151e0f743239a948641f8fb42003ab008adf781ab34b9b"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+(marketing_routes) {
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	@privateHealth path /api/v1/health*
+	respond @privateHealth 404
+	reverse_proxy {$PH1_MARKETING_UPSTREAM:marketing-web:3000} {
+		header_up -Forwarded
+        header_up -X-Forwarded-Host
+        header_up -X-Real-IP
+	}
+}
+
+(admin_routes) {
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		>Cache-Control "private, no-store, max-age=0, must-revalidate"
+		-Server
+	}
+	handle /api/v1/health* {
+		respond 404
+	}
+	handle /api/v1/* {
+		reverse_proxy {$PH1_ADMIN_API_UPSTREAM:admin-api:4001} {
+			header_up -Forwarded
+        header_up -X-Forwarded-Host
+        header_up -X-Real-IP
+		}
+	}
+	handle {
+		reverse_proxy {$PH1_ADMIN_WEB_UPSTREAM:admin-web:3001} {
+			header_up -Forwarded
+        header_up -X-Forwarded-Host
+        header_up -X-Real-IP
+		}
+	}
+}
+
+(gym_routes) {
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		>Cache-Control "private, no-store, max-age=0, must-revalidate"
+		-Server
+	}
+	handle /api/v1/health* {
+		respond 404
+	}
+	handle /api/v1/* {
+		reverse_proxy {$PH1_GYM_API_UPSTREAM:api:4002} {
+			header_up -Forwarded
+        header_up -X-Forwarded-Host
+        header_up -X-Real-IP
+		}
+	}
+	handle {
+		reverse_proxy {$PH1_GYM_WEB_UPSTREAM:gym-web:3002} {
+			header_up -Forwarded
+        header_up -X-Forwarded-Host
+        header_up -X-Real-IP
+		}
+	}
+}

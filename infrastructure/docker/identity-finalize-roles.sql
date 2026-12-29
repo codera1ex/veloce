@@ -1,0 +1,2 @@
+\set ON_ERROR_STOP on
+REVOKE CREATE ON SCHEMA public FROM app_member_resolver,app_workforce_resolver,app_platform_resolver,app_discovery_resolver,app_alias_writer,app_auth_throttle;

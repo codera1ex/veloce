@@ -1,0 +1,41 @@
+{
+  "name": "gym-erp-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": "24.24.0",
+    "pnpm": "12.30.1"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "test:boundaries": "node --import tsx scripts/check-boundaries.ts",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
+    "test:integration": "node scripts/disposable-db.mjs",
+    "test:e2e": "playwright test",
+    "build": "pnpm -r --if-present run build",
+    "verify": "pnpm lint && pnpm build && pnpm typecheck && pnpm test:boundaries && pnpm test --runInBand && node scripts/worker-exit.mjs && node scripts/api-exit.mjs && node --test scripts/recovery-sequence.test.mjs scripts/runtime-observations.test.mjs scripts/worker-queue-observation.test.mjs scripts/lifecycle-readiness-report.test.mjs && node --import tsx scripts/backup-verify.ts && node scripts/verify-output.mjs && pnpm test:dependency-audit",
+    "verify:integration": "pnpm test:integration",
+    "verify:e2e": "pnpm test:e2e",
+    "verify:runtime": "node scripts/runtime.mjs",
+    "verify:all": "pnpm verify && pnpm verify:e2e && pnpm verify:integration && pnpm verify:runtime && pnpm verify:tls",
+    "verify:tls": "node scripts/runtime.mjs --tls",
+    "verify:dependencies": "node scripts/dependency-audit.mjs",
+    "test:dependency-audit": "node --test scripts/dependency-audit.test.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@types/jest": "30.0.0",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "jest": "30.5.2",
+    "prettier": "3.10.3",
+    "ts-jest": "29.4.15",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
+  }
+}

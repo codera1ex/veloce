@@ -1,0 +1,46 @@
+# Dedicated private loopback rehearsal only; no public TLS issuance or trust installation.
+{
+ admin off
+ skip_install_trust
+ auto_https disable_redirects
+ servers {
+  protocols h1 h2
+  strict_sni_host on
+ }
+}
+import routes.caddy
+https://marketing.staging.exgym.internal:443 {
+ tls internal
+ import marketing_routes
+}
+https://admin.staging.exgym.internal:443 {
+ tls internal
+ import admin_routes
+}
+https://app.staging.exgym.internal:443 {
+ tls internal
+ import gym_routes
+}
+https://api.staging.exgym.internal:443 {
+ tls internal
+ header {
+  >Cache-Control "private, no-store, max-age=0, must-revalidate"
+  X-Content-Type-Options "nosniff"
+  -Server
+ }
+ # Stable private named-host landing marker, not an API health assertion.
+ handle / {
+  respond "Member API private staging" 200
+ }
+ @member path /api/v1/auth/member/* /api/v1/member/*
+ handle @member {
+  reverse_proxy api:4002 {
+   header_up -Forwarded
+   header_up -X-Forwarded-Host
+   header_up -X-Real-IP
+  }
+ }
+ handle {
+  respond 404
+ }
+}

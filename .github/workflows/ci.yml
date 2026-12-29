@@ -1,0 +1,68 @@
+name: Phase 1 Foundation CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [phase1-remaining-gates, phase2-identity-isolation, phase3-marketing-signup, phase4-platform-subscriptions, phase3-4-integration, phase1-4-readiness, phase2-3-lifecycle-readiness, phase3-preview-quality, phase4-preview-quality, phase5-gym-operations, phase6-gym-finance-contracts, phase7-saas-gateway-preview, audit-fixes-p1-7, phase3-wf01-least-privilege, phase8-notification-preview, phase9-member-preview, phase10-pilot-readiness, audit-deep-p1-10-ordinary, audit-remediation-astra62-p1-10, st1-001-readiness-inventory, phase4-platform-owning-service]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase1-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      PH1_PRIVATE_CANARY: PH1_ONLY_SERVER_7420
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - name: Check runner and pinned toolchain
+        run: |
+          npm install -g pnpm@12.30.1
+          test "$(node -v)" = v24.24.0
+          test "$(pnpm -v)" = 12.30.1
+          docker version
+          docker compose version
+      - name: Install from the frozen lockfile with strict peers
+        id: install
+        run: |
+          pnpm install --frozen-lockfile --strict-peer-dependencies
+          git diff --exit-code -- pnpm-lock.yaml
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Build and verify foundation, browsers, database, restore, HTTP and HTTPS runtime
+        run: pnpm verify:all
+      - name: Phase 10 ordinary serial synthetic pilot rehearsal
+        if: ${{ github.ref == 'refs/heads/phase10-pilot-readiness' || github.ref == 'refs/heads/audit-deep-p1-10-ordinary' || github.ref == 'refs/heads/audit-remediation-astra62-p1-10' || github.ref == 'refs/heads/st1-001-readiness-inventory' || github.ref == 'refs/heads/phase4-platform-owning-service' }}
+        run: node --import tsx scripts/phase10-pilot-rehearsal.ts
+      - name: Phase 2 synthetic Member isolation on disposable PostgreSQL 17
+        if: ${{ github.ref == 'refs/heads/phase2-identity-isolation' || github.ref == 'refs/heads/phase3-marketing-signup' || github.ref == 'refs/heads/phase4-platform-subscriptions' || github.ref == 'refs/heads/phase3-4-integration' || github.ref == 'refs/heads/phase1-4-readiness' || github.ref == 'refs/heads/phase2-3-lifecycle-readiness' || github.ref == 'refs/heads/phase3-preview-quality' || github.ref == 'refs/heads/phase4-preview-quality' || github.ref == 'refs/heads/phase5-gym-operations' || github.ref == 'refs/heads/phase6-gym-finance-contracts' || github.ref == 'refs/heads/phase7-saas-gateway-preview' || github.ref == 'refs/heads/audit-fixes-p1-7' || github.ref == 'refs/heads/phase3-wf01-least-privilege' || github.ref == 'refs/heads/phase8-notification-preview' || github.ref == 'refs/heads/phase9-member-preview' || github.ref == 'refs/heads/phase10-pilot-readiness' || github.ref == 'refs/heads/audit-deep-p1-10-ordinary' || github.ref == 'refs/heads/audit-remediation-astra62-p1-10' || github.ref == 'refs/heads/st1-001-readiness-inventory' || github.ref == 'refs/heads/phase4-platform-owning-service' }}
+        run: node scripts/disposable-db.mjs --phase2
+      - name: Phase 2 ordinary disposable migration recovery drill
+        if: ${{ github.ref == 'refs/heads/phase2-identity-isolation' || github.ref == 'refs/heads/phase3-marketing-signup' || github.ref == 'refs/heads/phase4-platform-subscriptions' || github.ref == 'refs/heads/phase3-4-integration' || github.ref == 'refs/heads/phase1-4-readiness' || github.ref == 'refs/heads/phase2-3-lifecycle-readiness' || github.ref == 'refs/heads/phase3-preview-quality' || github.ref == 'refs/heads/phase4-preview-quality' || github.ref == 'refs/heads/phase5-gym-operations' || github.ref == 'refs/heads/phase6-gym-finance-contracts' || github.ref == 'refs/heads/phase7-saas-gateway-preview' || github.ref == 'refs/heads/audit-fixes-p1-7' || github.ref == 'refs/heads/phase3-wf01-least-privilege' || github.ref == 'refs/heads/phase8-notification-preview' || github.ref == 'refs/heads/phase9-member-preview' || github.ref == 'refs/heads/phase10-pilot-readiness' || github.ref == 'refs/heads/audit-deep-p1-10-ordinary' || github.ref == 'refs/heads/audit-remediation-astra62-p1-10' || github.ref == 'refs/heads/st1-001-readiness-inventory' || github.ref == 'refs/heads/phase4-platform-owning-service' }}
+        run: node --import tsx tests/phase2/migration-recovery-drill.mjs --docker
+      - name: Phase 3 ordinary disposable onboarding fixture and restore
+        if: ${{ github.ref == 'refs/heads/phase3-marketing-signup' }}
+        run: node --import tsx tests/phase2/migration-recovery-drill.mjs --docker --phase3-onboarding
+      - name: Phase 4 ordinary platform ledger and restore
+        if: ${{ github.ref == 'refs/heads/phase4-platform-subscriptions' || github.ref == 'refs/heads/phase3-4-integration' || github.ref == 'refs/heads/phase1-4-readiness' || github.ref == 'refs/heads/phase2-3-lifecycle-readiness' || github.ref == 'refs/heads/phase3-preview-quality' || github.ref == 'refs/heads/phase4-preview-quality' || github.ref == 'refs/heads/phase5-gym-operations' || github.ref == 'refs/heads/phase6-gym-finance-contracts' || github.ref == 'refs/heads/phase7-saas-gateway-preview' || github.ref == 'refs/heads/audit-fixes-p1-7' || github.ref == 'refs/heads/phase3-wf01-least-privilege' || github.ref == 'refs/heads/phase8-notification-preview' || github.ref == 'refs/heads/phase9-member-preview' || github.ref == 'refs/heads/phase10-pilot-readiness' || github.ref == 'refs/heads/audit-deep-p1-10-ordinary' || github.ref == 'refs/heads/audit-remediation-astra62-p1-10' || github.ref == 'refs/heads/st1-001-readiness-inventory' || github.ref == 'refs/heads/phase4-platform-owning-service' }}
+        run: node --import tsx tests/phase2/migration-recovery-drill.mjs --docker --phase4-platform
+      - name: Phase 2 staging package static config and encrypted fixture format
+        if: ${{ github.ref == 'refs/heads/phase2-identity-isolation' || github.ref == 'refs/heads/phase3-4-integration' || github.ref == 'refs/heads/phase1-4-readiness' || github.ref == 'refs/heads/phase2-3-lifecycle-readiness' || github.ref == 'refs/heads/phase3-preview-quality' || github.ref == 'refs/heads/phase4-preview-quality' || github.ref == 'refs/heads/phase5-gym-operations' || github.ref == 'refs/heads/phase6-gym-finance-contracts' || github.ref == 'refs/heads/phase7-saas-gateway-preview' || github.ref == 'refs/heads/audit-fixes-p1-7' || github.ref == 'refs/heads/phase3-wf01-least-privilege' || github.ref == 'refs/heads/phase8-notification-preview' || github.ref == 'refs/heads/phase9-member-preview' || github.ref == 'refs/heads/phase10-pilot-readiness' || github.ref == 'refs/heads/audit-deep-p1-10-ordinary' || github.ref == 'refs/heads/audit-remediation-astra62-p1-10' || github.ref == 'refs/heads/st1-001-readiness-inventory' || github.ref == 'refs/heads/phase4-platform-owning-service' }}
+        run: |
+          python3 scripts/staging/static-check.py
+          python3 scripts/staging/archive-boundary-check.py
+          docker run --rm --network none --entrypoint caddy -v "$PWD/infrastructure/staging/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/infrastructure/caddy/routes.caddy:/etc/caddy/routes.caddy:ro" caddy:2-alpine validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Check dependency advisories
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm verify:dependencies

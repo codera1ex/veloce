@@ -1,0 +1,94 @@
+# Requirement Traceability Matrix
+
+| Field | Value |
+| :--- | :--- |
+| **Document ID** | `REQ-DOC-05` |
+| **Title** | Requirement Traceability Matrix |
+| **Version** | `1.0.7-draft` |
+| **Status** | CANDIDATE — PENDING INDEPENDENT VERIFICATION AND FOUNDER APPROVAL |
+| **Workstream** | I — Implementation Governance |
+
+## 1. Purpose
+Maps all 41 baseline requirements (`REQ-001`–`REQ-041`) end-to-end across rules, architecture, database, APIs, security, tests, and implementation phases. **All implementation statuses remain `NOT IMPLEMENTED`.**
+
+## 2. End-to-End Traceability (`REQ-001`–`REQ-041`)
+
+| Requirement | Rule | Quality | Derived | Design ID | ADR | Security | Threat | Dictionary groups | API | Acceptance | Test | First → completion | Decision dependencies | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| REQ-001 | N/A presentation or process | NFR-USA-01, NFR-USA-03 | N/A static content | ARCH-03 | ADR-010 | N/A public content | N/A no domain attack mapped | N/A no domain storage | N/A static or process | AC-REQ-001-01, AC-REQ-001-02 | T-001, T-046 | P3 | DEC-001, DEC-037 | NOT IMPLEMENTED |
+| REQ-002 | BR-AUTH-04 | NFR-SEC-03 | REQ-DER-006 | SEC-ARCH-02 | ADR-008 | SR-04, SR-05, SR-13 | TH-07, TH-08, TH-13 | ENT-01, ENT-08, ENT-25, ENT-29, ENT-30, ENT-07, ENT-31 | API-010, API-002, API-007, API-008, API-009, API-057, API-074, API-075 | AC-REQ-002-01, AC-REQ-002-02 | T-002, T-043, T-045 | P2 → P3 | DEC-004, DEC-023, DEC-041, DEC-006, DEC-022 | NOT IMPLEMENTED |
+| REQ-003 | BR-AUTH-05 | NFR-SEC-03 | REQ-DER-006 | SEC-ARCH-02 | ADR-008 | SR-03, SR-06 | TH-12 | ENT-02, ENT-25, ENT-29 | API-001, API-055, API-056, API-058, API-068, API-069, API-070 | AC-REQ-003-01, AC-REQ-003-02 | T-003, T-043, T-045 | P2 | DEC-005, DEC-025, DEC-006, DEC-041 | NOT IMPLEMENTED |
+| REQ-004 | BR-AUTH-04 | NFR-SEC-03 | REQ-DER-006 | SEC-ARCH-02 | ADR-008 | SR-04, SR-06 | TH-03, TH-11 | ENT-08, ENT-25, ENT-29, ENT-31, ENT-32 | API-003, API-009, API-030, API-031, API-057, API-007, API-008, API-071, API-072, API-073 | AC-REQ-004-01, AC-REQ-004-02 | T-004, ISO-07, ISO-18, T-043, T-045 | P2 → P5 | DEC-003, DEC-004, DEC-006, DEC-041 | NOT IMPLEMENTED |
+| REQ-005 | BR-TEN-01 | NFR-SEC-01, NFR-INF-01, NFR-INF-02 | REQ-DER-002 | SEC-ARCH-01 | ADR-002, ADR-005, ADR-007 | SR-01, SR-02 | TH-01, TH-05, TH-06 | ENT-07, ENT-13, ENT-25, ENT-26, ENT-29 | API-032, API-044 | AC-REQ-005-01, AC-REQ-005-02 | T-005, ISO-01, ISO-02, ISO-03, ISO-04, ISO-05, ISO-11, ISO-12, ISO-15, ISO-16, ISO-17, ISO-20, T-043, T-045, T-046 | P2 → P10 | DEC-042, DEC-002, DEC-020, DEC-037, DEC-022 | NOT IMPLEMENTED |
+| REQ-006 | BR-TEN-01 | NFR-REL-01 | REQ-DER-002 | DB-01 | ADR-002 | SR-01 | TH-03 | ENT-01, ENT-07, ENT-29, ENT-30, ENT-31 | API-010, API-014 | AC-REQ-006-01, AC-REQ-006-02 | T-006, T-043, T-045 | P3 → P4 | N/A fixed invariant | NOT IMPLEMENTED |
+| REQ-007 | BR-SUB-06 | NFR-REL-01 | REQ-DER-005 | BUS-ARCH-01 | ADR-001 | SR-07 | TH-17 | ENT-03, ENT-09, ENT-29, ENT-30, ENT-01 | API-011, API-012, API-024 | AC-REQ-007-01, AC-REQ-007-02 | T-007, T-043, T-045 | P3 → P4 | DEC-008, DEC-028, DEC-022 | NOT IMPLEMENTED |
+| REQ-008 | BR-SUB-06 | NFR-REL-02 | REQ-DER-004 | BUS-ARCH-04 | ADR-009 | SR-08, SR-14 | TH-15 | ENT-04, ENT-10, ENT-11, ENT-30, ENT-33 | API-025, API-028, API-029 | AC-REQ-008-01, AC-REQ-008-02 | T-008, T-045 | P7 | DEC-014, DEC-015, DEC-032, DEC-033, DEC-039 | NOT IMPLEMENTED |
+| REQ-009 | BR-SUB-06 | NFR-REL-01 | REQ-DER-005 | BUS-ARCH-01 | ADR-001 | SR-09, SR-14 | TH-17 | ENT-10, ENT-11, ENT-30 | API-016, API-015, API-028 | AC-REQ-009-01, AC-REQ-009-02 | T-009, T-043, T-045 | P4 | DEC-029, DEC-033, DEC-015, DEC-039 | NOT IMPLEMENTED |
+| REQ-010 | BR-SUB-06 | NFR-REL-01 | REQ-DER-005 | BUS-ARCH-01 | ADR-001 | SR-09, SR-14 | TH-17 | ENT-09, ENT-10, ENT-30 | API-015 | AC-REQ-010-01, AC-REQ-010-02 | T-010, T-043, T-045 | P4 | DEC-009, DEC-028, DEC-029, DEC-039 | NOT IMPLEMENTED |
+| REQ-011 | BR-SUB-06 | NFR-REL-02 | REQ-DER-003, REQ-DER-004 | BUS-ARCH-04 | ADR-003, ADR-009 | SR-08, SR-14 | TH-15, TH-17 | ENT-10, ENT-12, ENT-26, ENT-30, ENT-33 | API-026, API-027, API-029 | AC-REQ-011-01, AC-REQ-011-02 | T-011, ISO-17, T-043, T-045 | P4 → P7 | DEC-014, DEC-032, DEC-015, DEC-028, DEC-039, DEC-042, DEC-022 | NOT IMPLEMENTED |
+| REQ-012 | BR-SUB-06 | NFR-REL-01 | REQ-DER-004 | BUS-ARCH-01 | ADR-009 | SR-08, SR-09, SR-14 | TH-17 | ENT-09, ENT-10, ENT-11, ENT-30 | API-015, API-016, API-025, API-029 | AC-REQ-012-01, AC-REQ-012-02 | T-012, T-043, T-045 | P4 → P7 | DEC-015, DEC-028, DEC-029, DEC-009, DEC-032, DEC-033, DEC-039 | NOT IMPLEMENTED |
+| REQ-013 | BR-SUB-01, BR-SUB-02, BR-SUB-03, BR-SUB-05 | NFR-USA-02 | REQ-DER-010 | BUS-ARCH-01 | ADR-001 | SR-06 | TH-11 | ENT-09, ENT-10 | API-024 | AC-REQ-013-01, AC-REQ-013-02 | T-013, ISO-19, T-043, T-045 | P4 | DEC-028, DEC-022 | NOT IMPLEMENTED |
+| REQ-014 | BR-AUTH-05 | NFR-SEC-05 | REQ-DER-005 | SEC-ARCH-03 | ADR-007 | SR-07, SR-09 | TH-12 | ENT-01, ENT-05, ENT-30 | API-013, API-014, API-067 | AC-REQ-014-01, AC-REQ-014-02 | T-014, ISO-08, ISO-20, T-045 | P4 | N/A (MFA via REQ-003) | NOT IMPLEMENTED |
+| REQ-015 | BR-SUB-06 | NFR-REL-01 | REQ-DER-005 | BUS-ARCH-01 | ADR-001 | SR-09 | TH-03 | ENT-03, ENT-10, ENT-30 | API-021, API-022 | AC-REQ-015-01, AC-REQ-015-02 | T-015, ISO-08, T-045 | P3 → P4 | DEC-008, DEC-015 | NOT IMPLEMENTED |
+| REQ-016 | BR-SUB-04 | NFR-SEC-05 | REQ-DER-006 | BUS-ARCH-01 | ADR-008 | SR-06 | TH-11 | ENT-01, ENT-25, ENT-30 | API-017, API-018 | AC-REQ-016-01, AC-REQ-016-02 | T-016, ISO-09, T-043, T-045 | P2 → P4 | DEC-007 | NOT IMPLEMENTED |
+| REQ-017 | BR-DATA-01 | NFR-LIF-01, NFR-REL-03 | REQ-DER-007 | BUS-ARCH-06 | ADR-007 | SR-06, SR-11, SR-16 | TH-23, TH-22 | ENT-01, ENT-06, ENT-25, ENT-26, ENT-30 | API-019, API-059, API-060, API-020 | AC-REQ-017-01, AC-REQ-017-02 | T-017, T-043, T-045, T-047 | P4 → P10 | DEC-019, DEC-035, DEC-036 | NOT IMPLEMENTED |
+| REQ-018 | BR-MEM-01, BR-MEM-04 | NFR-REL-01 | REQ-DER-010 | BUS-ARCH-02 | ADR-006 | SR-07 | TH-03 | ENT-15, ENT-16 | API-037 | AC-REQ-018-01, AC-REQ-018-02 | T-018, ISO-18, T-045 | P5 | N/A (DEC-010 applies to REQ-021) | NOT IMPLEMENTED |
+| REQ-019 | BR-TEN-01 | NFR-SEC-05 | REQ-DER-005 | SEC-ARCH-03 | ADR-002 | SR-01, SR-07, SR-13 | TH-14, TH-13 | ENT-13, ENT-30, ENT-34 | API-032, API-033, API-077 | AC-REQ-019-01, AC-REQ-019-02 | T-019, ISO-18, T-043, T-045 | P5 | DEC-024, DEC-021 | NOT IMPLEMENTED |
+| REQ-020 | BR-AUTH-02 | NFR-SEC-03 | REQ-DER-006 | SEC-ARCH-02 | ADR-008 | SR-04, SR-06 | TH-09 | ENT-13, ENT-14, ENT-25, ENT-28, ENT-31 | API-004, API-034, API-006, API-076, API-080, API-081, API-082 | AC-REQ-020-01, AC-REQ-020-02 | T-020, T-042, T-043, T-045 | P2 → P5 | DEC-004, DEC-006, DEC-021 | NOT IMPLEMENTED |
+| REQ-021 | BR-MEM-01, BR-MEM-02, BR-MEM-03, BR-MEM-04 | NFR-REL-01 | REQ-DER-010 | BUS-ARCH-02 | ADR-006 | SR-09, SR-14 | TH-16 | ENT-15, ENT-16, ENT-17, ENT-30, ENT-18, ENT-19, ENT-20 | API-038, API-039, API-040 | AC-REQ-021-01, AC-REQ-021-02 | T-021, T-043, T-045 | P5 → P6 | DEC-010, DEC-011, DEC-030, DEC-040 | NOT IMPLEMENTED |
+| REQ-022 | BR-FIN-01, BR-FIN-02, BR-FIN-03, BR-FIN-04 | NFR-REL-01 | REQ-DER-001 | BUS-ARCH-03 | ADR-004 | SR-09, SR-14 | TH-16 | ENT-17, ENT-18, ENT-19, ENT-20, ENT-30 | API-040, API-041 | AC-REQ-022-01, AC-REQ-022-02 | T-022, T-043, T-045 | P5 → P6 | DEC-012, DEC-031, DEC-040, DEC-042 | NOT IMPLEMENTED |
+| REQ-023 | BR-MEM-05, BR-MEM-06, BR-FIN-03 | NFR-REL-01 | REQ-DER-001 | BUS-ARCH-02 | ADR-004 | SR-09, SR-14 | TH-16 | ENT-16, ENT-17, ENT-18, ENT-19, ENT-30 | API-038, API-039, API-040, API-042 | AC-REQ-023-01, AC-REQ-023-02 | T-023, T-043, T-045 | P5 → P6 | DEC-012, DEC-030, DEC-040, DEC-011, DEC-022, DEC-031 | NOT IMPLEMENTED |
+| REQ-024 | BR-FIN-05 | NFR-REL-01 | REQ-DER-001 | BUS-ARCH-03 | ADR-004 | SR-09, SR-14 | TH-03 | ENT-21, ENT-30 | API-043, API-066 | AC-REQ-024-01, AC-REQ-024-02 | T-024, ISO-07, T-045 | P6 | DEC-013 | NOT IMPLEMENTED |
+| REQ-025 | BR-FIN-01, BR-FIN-05 | NFR-REL-01, NFR-INF-02 | REQ-DER-001 | BUS-ARCH-03 | ADR-004 | SR-01, SR-09, SR-14 | TH-01, TH-16 | ENT-17, ENT-18, ENT-19, ENT-20, ENT-21 | API-044 | AC-REQ-025-01, AC-REQ-025-02 | T-025, ISO-07, ISO-12, T-045 | P6 | DEC-013, DEC-031, DEC-022 | NOT IMPLEMENTED |
+| REQ-026 | BR-NOT-01 | NFR-SEC-01 | REQ-DER-008 | BUS-ARCH-05 | ADR-003 | SR-01, SR-15 | TH-18 | ENT-22, ENT-23, ENT-26, ENT-30, ENT-22B, ENT-23B, ENT-23C | API-045, API-065 | AC-REQ-026-01, AC-REQ-026-02 | T-026, ISO-07, ISO-11, T-043, T-044, T-045 | P8 | DEC-017, DEC-034, DEC-018 | NOT IMPLEMENTED |
+| REQ-027 | BR-NOT-01 | NFR-REL-02 | REQ-DER-003, REQ-DER-008 | BUS-ARCH-05 | ADR-003 | SR-02, SR-15 | TH-18 | ENT-22, ENT-26, ENT-30, ENT-22B, ENT-23 | API-045, API-051 | AC-REQ-027-01, AC-REQ-027-02 | T-027, ISO-11, T-043, T-044, T-045 | P8 | DEC-018, DEC-034 | NOT IMPLEMENTED |
+| REQ-028 | BR-NOT-01 | NFR-SEC-02 | REQ-DER-003, REQ-DER-008 | ARCH-04 | ADR-003 | SR-02, SR-06, SR-15 | TH-19 | ENT-22, ENT-24, ENT-25, ENT-30, ENT-22B, ENT-23, ENT-23B, ENT-23C, ENT-26 | API-045, API-052, API-064 | AC-REQ-028-01, AC-REQ-028-02 | T-028, ISO-11, ISO-14, T-043, T-044, T-045 | P8 → P9 | DEC-018, DEC-027, DEC-034, DEC-022, DEC-042 | NOT IMPLEMENTED |
+| REQ-029 | BR-NOT-01 | NFR-REL-02, NFR-CST-01 | REQ-DER-003, REQ-DER-008 | BUS-ARCH-05 | ADR-003 | SR-01, SR-15 | TH-18, TH-20 | ENT-22, ENT-23, ENT-26, ENT-30, ENT-22B, ENT-23B, ENT-23C | API-045, API-062, API-063, API-065 | AC-REQ-029-01, AC-REQ-029-02 | T-029, ISO-11, T-043, T-044, T-045 | P8 | DEC-016, DEC-017, DEC-018, DEC-034, DEC-001, DEC-022 | NOT IMPLEMENTED |
+| REQ-030 | BR-NOT-01 | NFR-REL-02, NFR-CST-01 | REQ-DER-003, REQ-DER-008 | BUS-ARCH-05 | ADR-003 | SR-01, SR-15 | TH-18, TH-20 | ENT-22, ENT-23, ENT-26, ENT-30, ENT-22B, ENT-23B, ENT-23C | API-045, API-062, API-063, API-065 | AC-REQ-030-01, AC-REQ-030-02 | T-030, ISO-11, T-043, T-044, T-045 | P8 | DEC-016, DEC-017, DEC-018, DEC-034, DEC-001, DEC-022 | NOT IMPLEMENTED |
+| REQ-031 | BR-AUD-01, BR-SUB-03 | NFR-SEC-04, NFR-OBS-01 | REQ-DER-005 | SEC-ARCH-03 | ADR-007 | SR-09, SR-10 | TH-21 | ENT-05, ENT-27, ENT-29, ENT-30 | API-023, API-046 | AC-REQ-031-01, AC-REQ-031-02 | T-031, ISO-19, T-043, T-045, T-047 | P2 → P10 | DEC-019, DEC-020, DEC-036 | NOT IMPLEMENTED |
+| REQ-032 | BR-TEN-01 | NFR-USA-04, NFR-USA-03 | REQ-DER-006 | ARCH-04 | ADR-008 | SR-06, SR-10 | TH-10, TH-24 | ENT-25, ENT-31 | API-005, API-047, API-049, API-050, API-051, API-004, API-078, API-079 | AC-REQ-032-01, AC-REQ-032-02 | T-032, T-042, T-045, T-046 | P9 | DEC-038, DEC-001, DEC-002, DEC-022, DEC-037 | NOT IMPLEMENTED |
+| REQ-033 | BR-AUTH-01 | NFR-SEC-03 | REQ-DER-006 | SEC-ARCH-02 | ADR-008 | SR-04, SR-05 | TH-07, TH-08 | ENT-01, ENT-13, ENT-14, ENT-29, ENT-28, ENT-25, ENT-31, ENT-34 | API-004, API-005, API-078, API-079 | AC-REQ-033-01, AC-REQ-033-02 | T-033, T-042, T-045 | P2 → P9 | DEC-006, DEC-041 | NOT IMPLEMENTED |
+| REQ-034 | BR-TEN-01 | NFR-SEC-02 | REQ-DER-002 | ARCH-04 | ADR-005 | SR-02 | TH-02 | ENT-13, ENT-16 | API-047, API-049 | AC-REQ-034-01, AC-REQ-034-02 | T-034, ISO-06, ISO-13, T-045 | P2 → P9 | N/A (P1 stack via REQ-005) | NOT IMPLEMENTED |
+| REQ-035 | BR-TEN-01, BR-FIN-02 | NFR-SEC-02 | REQ-DER-001, REQ-DER-002 | ARCH-04 | ADR-004, ADR-005 | SR-02 | TH-02 | ENT-17, ENT-18, ENT-19, ENT-20 | API-050 | AC-REQ-035-01, AC-REQ-035-02 | T-035, ISO-06, ISO-13, T-045 | P2 → P9 | DEC-012, DEC-031 | NOT IMPLEMENTED |
+| REQ-036 | BR-AUTH-03 | NFR-SEC-02 | REQ-DER-005 | ARCH-04 | ADR-005 | SR-02, SR-07 | TH-14 | ENT-13 | API-048 | AC-REQ-036-01, AC-REQ-036-02 | T-036, ISO-19, T-043, T-045 | P5 → P9 | DEC-021 | NOT IMPLEMENTED |
+| REQ-037 | BR-NOT-01 | NFR-SEC-02 | REQ-DER-002, REQ-DER-008 | ARCH-04 | ADR-005 | SR-02 | TH-18 | ENT-22, ENT-22B, ENT-23 | API-051 | AC-REQ-037-01, AC-REQ-037-02 | T-037, ISO-06, ISO-14, T-044, T-045 | P8 → P9 | N/A (history read only) | NOT IMPLEMENTED |
+| REQ-038 | BR-SUB-03 | NFR-SEC-05 | REQ-DER-006 | BUS-ARCH-01 | ADR-008 | SR-02, SR-06 | TH-11 | ENT-09, ENT-13, ENT-25, ENT-22, ENT-22B, ENT-23 | API-047, API-048, API-049, API-050, API-051, API-052, API-053, API-063, API-064 | AC-REQ-038-01, AC-REQ-038-02 | T-038, ISO-19, T-042, T-043, T-044, T-045 | P2 → P9 | DEC-034, DEC-007, DEC-026, DEC-027, DEC-022 | NOT IMPLEMENTED |
+| REQ-039 | BR-AUTH-02 | NFR-SEC-03 | REQ-DER-006 | SEC-ARCH-02 | ADR-008 | SR-04, SR-06 | TH-09 | ENT-14, ENT-25, ENT-29 | API-005, API-006, API-053, API-034, API-081, API-082 | AC-REQ-039-01, AC-REQ-039-02 | T-039, ISO-14, T-042, T-043, T-045 | P2 → P9 | DEC-004, DEC-026 | NOT IMPLEMENTED |
+| REQ-040 | N/A presentation or process | NFR-TST-01, NFR-MNT-01, NFR-REL-04 | REQ-DER-009 (P1+ runtime health only) | GOV-02 | N/A review process | SR-12 (governance exception) | N/A governance process | N/A no domain storage | API-054 (supporting P1+ monitor) | AC-REQ-040-01, AC-REQ-040-02 | T-040, T-046 | P0 → P11 | N/A fixed invariant | NOT IMPLEMENTED |
+| REQ-041 | BR-DATA-01 | NFR-LIF-01, NFR-REL-03 | REQ-DER-007 | BUS-ARCH-06 | ADR-007 | SR-06, SR-11, SR-16 | TH-23, TH-22 | ENT-06, ENT-13, ENT-25, ENT-26, ENT-30 | API-035, API-036, API-060, API-061 | AC-REQ-041-01, AC-REQ-041-02 | T-041, ISO-10, ISO-18, T-043, T-045, T-047 | P4 → P10 | DEC-019, DEC-035, DEC-036, DEC-021 | NOT IMPLEMENTED |
+
+### Direct and inherited links
+
+DEC Parents and ISO stimuli define direct pairs. The baseline table is the reverse index. N/A explanatory references are indirect. DEC-006 controls REQ-020 issuance strength, DEC-012 and DEC-031 govern REQ-035 allocation, due presentation and reversal attribution, DEC-028 supplies REQ-007 version cycle, DEC-034 governs REQ-038 withdrawal restrictions. ISO-01 exercises REQ-005 foreign objects. It lacks a branch-count assertion, so REQ-006 uses T-006 directly and inherits tenant controls. ISO-11/14 test ENT-22B, ENT-23B and ENT-23C under DD and RLS. ENT-28 belongs to T-042, ENT-29 to T-045 and ENT-30 to T-043/044/045 for replay. Audit evidence applies across every indexed operation even when only the domain entity is listed. T-040 and independent review govern SR-12. API-054 supports runtime liveness and readiness only.
+
+Read the Test column in reverse for baseline parents of each supplement. Phase endpoints below cover the entire safeguard, independent of any single feature milestone. Inherit additional decisions from tested workflows.
+
+| Supplement | Derived | Security | Quality | Safeguard | Primary decisions | First → full |
+|---|---|---|---|---|---|---|
+| T-042 | REQ-DER-006 | SR-04, SR-05, SR-06, SR-10 | NFR-SEC-03, NFR-SEC-04, NFR-INF-02 | AUTH mandatory context, AND, ERR, ADR-008 | DEC-006, DEC-026, DEC-041 | P2 → P9 |
+| T-043 | REQ-DER-002, REQ-DER-003, REQ-DER-005, REQ-DER-006, REQ-DER-007, REQ-DER-008, REQ-DER-010 | SR-01, SR-06, SR-07, SR-09, SR-14, SR-15, SR-16 | NFR-MNT-01, NFR-REL-01, NFR-REL-02 | MOD graph and WF01–22, CON | DEC-007, DEC-028, DEC-030, DEC-035, DEC-040, DEC-042 | P2 → P10 |
+| T-044 | REQ-DER-002, REQ-DER-003, REQ-DER-008 | SR-01, SR-02, SR-06, SR-15 | NFR-SEC-02, NFR-REL-02, NFR-CST-01 | NOT, DD, RLS, ADR-003 | DEC-016, DEC-017, DEC-018, DEC-027, DEC-034 | P8 → P9 |
+| T-045 | REQ-DER-004, REQ-DER-005, REQ-DER-006, REQ-DER-007 | SR-03, SR-08, SR-09, SR-10, SR-14, SR-16 | NFR-OBS-01, NFR-SEC-04, NFR-REL-01 | API event index and DD sinks | DEC-019, DEC-021, DEC-032, DEC-036 | P2 → P10 |
+| T-046 | REQ-DER-002, REQ-DER-005, REQ-DER-009 | SR-01, SR-10 | NFR-MNT-01, NFR-SEC-04 | SYS packages, ADR-010 | DEC-002, DEC-042 | P1 → P9 |
+| T-047 | REQ-DER-007 | SR-09, SR-11, SR-16 | NFR-REL-03, NFR-LIF-01 | BACK, INC, LIFE | DEC-019, DEC-020, DEC-021, DEC-035, DEC-036 | P1 → P10 |
+
+## Amendment traceability
+
+EC-47–54 inherit their named test and phase. Direct targets in order are REQ-033, REQ-020, REQ-020, REQ-006, REQ-004, REQ-019, REQ-022 and REQ-031. The Admin invite activates through the same API-057 Owner proof contract.
+
+TEST EC-01–46 are scenarios under the listed existing T fixtures. EC-01–12 exercise REQ-002/005/019/032/033, EC-13–19 cover REQ-003/004/005, EC-20–30 cover REQ-002/004/019/020/038/039. EC-31–46 exercise financial, recovery, session, package and lifecycle controls via their listed parents. ENT-35 applies across all public proof routes under T-042/045. New command attempts inherit ENT-33. API-054 is operational only. Use the handoff CR crosswalk for approved deltas. Permission catalog applies to all Staff rows even when only the underlying business entity appears.
+
+## PH0-FREEZE-001 · scope
+
+REQ-004 and REQ-024–026 use the AUTHORIZATION_MATRIX ceiling. ISO-07 covers Staff denial on API-043/044/045/066. No new grant or requirement is created.
+
+## 3. Revision History
+| Version | Date | Author | Summary | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `1.0.0-draft` | `2026-12-23` | Antigravity | Complete 41-row end-to-end Traceability Matrix. | `CANDIDATE — PENDING INDEPENDENT CODEX AUDIT` |
+| 1.0.1-draft | 2026-12-23 | Codex | PH0-REM-A-001 · Explicit relationships | Superseded by 1.0.2-draft |
+| 1.0.2-draft | 2026-12-24 | Antigravity | PH0-REM-A-002 (`PH0-AUD-A-009`) · Fixed reverse `DEC-010/025/034/042` mappings, `REQ-006` (`P3 → P4`), `SR-12`/`API-054` boundaries, and explicit `ISO-*` links | Candidate pending independent verification |
+| 1.0.3-draft | 2026-12-24 | Codex | PH0-REM-A-003 · A009 · canonical reverse links and supplements | Pending independent verification |
+| 1.0.5-draft | 2026-12-24 | Codex | PH0-FINAL-001 · PH0-CR-001 and applicable Audit B controls per AUD-01 | Pending independent review |
+| 1.0.6-draft | 2026-12-24 | ChatGPT | Index review cases and mandatory proof operations | Review amendment · approval pending |
+| 1.0.7-draft | 2026-12-24 | Codex | PH0-FREEZE-001 · Traceability Matrix alignment | RC1 pending verification and acceptance |

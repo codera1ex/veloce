@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1.7
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
+RUN npm install -g pnpm@12.30.1
+WORKDIR /app
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/ ./packages/
+COPY apps/ ./apps/
+RUN pnpm install --frozen-lockfile --strict-peer-dependencies --prod=false
+
+FROM deps AS build
+ARG TARGET_APP
+COPY tsconfig.base.json ./
+COPY packages/ ./packages/
+COPY apps/${TARGET_APP}/ ./apps/${TARGET_APP}/
+RUN set -eu; \
+    pnpm --filter @gym-erp/${TARGET_APP}... build; \
+    mkdir -p /compiled/apps/${TARGET_APP}; \
+    cp -R apps/${TARGET_APP}/dist /compiled/apps/${TARGET_APP}/; \
+    for package in packages/*; do \
+      if [ -d "$package/dist" ]; then mkdir -p "/compiled/$package"; cp -R "$package/dist" "/compiled/$package/"; fi; \
+    done
+
+# A fresh install from the shared frozen lock, filtered to the target's
+# production graph; never reuse the build-stage node_modules.
+FROM base AS production
+ARG TARGET_APP
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/ ./packages/
+COPY apps/ ./apps/
+RUN pnpm --filter @gym-erp/${TARGET_APP}... install --prod --frozen-lockfile --strict-peer-dependencies
+COPY --from=build /compiled/ ./
+COPY scripts/verify-runtime-dependencies.mjs /tmp/verify-runtime-dependencies.mjs
+RUN test -f apps/${TARGET_APP}/dist/main.js \
+    && if [ "$TARGET_APP" != migration-tool ]; then rm -rf packages/database/drizzle packages/database/phase2 packages/database/phase3 packages/database/phase4; fi \
+    && node /tmp/verify-runtime-dependencies.mjs /app
+
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
+ARG TARGET_APP
+ENV NODE_ENV=production
+WORKDIR /app
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+COPY --from=production --chown=appuser:appgroup /app/node_modules ./node_modules
+COPY --from=production --chown=appuser:appgroup /app/packages ./packages
+COPY --from=production --chown=appuser:appgroup /app/apps/${TARGET_APP} ./apps/${TARGET_APP}
+USER appuser
+WORKDIR /app/apps/${TARGET_APP}
+CMD ["node", "dist/main.js"]

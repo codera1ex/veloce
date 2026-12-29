@@ -1,0 +1,16 @@
+{
+  "name": "@gym-erp/admin-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@gym-erp/config": "workspace:*",
+    "@gym-erp/database": "workspace:*",
+    "@gym-erp/server": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

@@ -1,0 +1,15 @@
+# Reviewed password-validation resource
+
+Source: Django's officially distributed CommonPasswordValidator resource, documented at https://docs.djangoproject.com/en/5.2/topics/auth/passwords/#included-password-validators ; upstream credits Royce Williams. Official Django 5.2.20 release (2 December 2026): https://www.djangoproject.com/weblog/2026/dec/02/security-releases/ . Verified wheel and BSD-3-Clause distribution metadata: https://pypi.org/project/Django/5.2.20/ . Retain the provided Django license and upstream attribution. The Django distribution documents the common-candidate resource; no underlying leak sources or account-linked credentials were collected. PyPI does not provide build attestation for this release, so the published wheel SHA-256, bundled resource digest and included license are pinned. This is a defensive membership artifact, not a credential verifier or a proof of broad coverage.
+
+- Wheel SHA-256: 3b06f7a4843dea6bc14e33daf2044a40dc6df8c2105765ea03a29c64b61be0e0
+- Bundled compressed validator resource SHA-256: 3c1baed62596de36860824eb3f436d5932d37ca8b06e59df78f5a44ec175afe4
+- Included BSD-3-Clause license SHA-256: b846415d1b514e9c1dff14a22deb906d794bc546ca6129f950a18cd091e2a669
+- Derived binary `django-5.2.20.exgym-sha256`: 19,640 normalized unique entries; 628,506 bytes.
+- Derived SHA-256: 5905c05f8ce65ac4edd885b7f52035968dd2689ec24d3c2ca72408b51c2ed4af
+
+The official published wheel was downloaded without installation, verified and read in memory. The binary output contains only domain-separated SHA-256 membership digests, not source password strings, account data or customer credentials. It is deliberately not an authentication hash store. NFKC/lowercase matching and the current 15–128 code-point password policy remain unchanged. Full membership coverage is retained even though the source's long-candidate subset is limited; this is a vetted starting point, not proof of exhaustive coverage. Pair it with existing service-context controls and review the list periodically; do not collect actual user passwords.
+
+An explicitly authorized identity runtime may set `PHASE2_PASSWORD_BLOCKLIST_FILE` to the read-only artifact and `PHASE2_PASSWORD_BLOCKLIST_SHA256` to the derived checksum above. Binary format requires its configured checksum, nonempty well-formed entries and distinct membership keys. Existing reviewed newline-file configuration remains compatible. Identity remains disabled by default; this artifact does not enable any realm, provider or customer processing. The foundation staging bundle does not activate identity.
+
+Refresh owner: ExGYM Engineering security/configuration maintainer (named assignment by Founder at release); review official maintained distribution, data/licensing provenance, artifact digest/count, compatibility tests and product policy before rotation. Record next reviewed version in a new commit and re-run relevant acceptance. No unattended refresh. Reproduce with `scripts/prepare-reviewed-blocklist.mjs` given the verified official wheel and new artifact/license output paths; never publish source candidate strings.

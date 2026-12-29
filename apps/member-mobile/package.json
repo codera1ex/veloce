@@ -1,0 +1,15 @@
+{
+  "name": "@gym-erp/member-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@gym-erp/config": "workspace:*",
+    "@gym-erp/contracts": "workspace:*",
+    "@gym-erp/validation": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1.7
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
+RUN npm install -g pnpm@12.30.1
+WORKDIR /app
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/ ./packages/
+COPY apps/ ./apps/
+RUN pnpm install --frozen-lockfile --strict-peer-dependencies --prod=false
+
+FROM deps AS build
+ARG TARGET_WEB
+ARG GYM_PUBLIC_ORIGIN=http://app.localhost:8080
+ENV NEXT_OUTPUT_STANDALONE=1 NEXT_PUBLIC_GYM_ORIGIN=${GYM_PUBLIC_ORIGIN} NEXT_TELEMETRY_DISABLED=1
+COPY tsconfig.base.json ./
+COPY packages/contracts ./packages/contracts
+COPY packages/config ./packages/config
+COPY packages/validation ./packages/validation
+COPY apps/${TARGET_WEB} ./apps/${TARGET_WEB}
+RUN pnpm --filter @gym-erp/${TARGET_WEB}... build
+COPY scripts/verify-runtime-dependencies.mjs /tmp/verify-runtime-dependencies.mjs
+RUN node /tmp/verify-runtime-dependencies.mjs /app/apps/${TARGET_WEB}/.next/standalone
+
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
+ARG TARGET_WEB
+ENV NODE_ENV=production
+ENV HOSTNAME=0.0.0.0 TARGET_WEB=${TARGET_WEB}
+WORKDIR /app
+RUN addgroup -S nextgroup && adduser -S nextuser -G nextgroup
+COPY --from=build --chown=nextuser:nextgroup /app/apps/${TARGET_WEB}/.next/standalone ./
+COPY --from=build --chown=nextuser:nextgroup /app/apps/${TARGET_WEB}/.next/static ./apps/${TARGET_WEB}/.next/static
+USER nextuser
+CMD ["sh", "-c", "exec node apps/${TARGET_WEB}/server.js"]

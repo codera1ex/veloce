@@ -1,0 +1,200 @@
+name: gym-erp-foundation
+
+networks:
+  edge_net:
+    driver: bridge
+  internal_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  pg_data:
+  caddy_data:
+  caddy_config:
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ph1_disposable
+      POSTGRES_USER: ph1_boot
+      POSTGRES_PASSWORD: ${PH1_BOOT_PASSWORD:?required}
+      APP_MIGRATOR_PASSWORD: ${APP_MIGRATOR_PASSWORD:?required}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?required}
+      APP_RUNTIME_PASSWORD: ${APP_RUNTIME_PASSWORD:?required}
+      APP_WORKER_PASSWORD: ${APP_WORKER_PASSWORD:?required}
+      APP_BACKUP_PASSWORD: ${APP_BACKUP_PASSWORD:?required}
+      APP_RESTORE_PASSWORD: ${APP_RESTORE_PASSWORD:?required}
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - internal_net
+    mem_limit: 1900m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ph1_boot -d ph1_disposable"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.node
+      args:
+        TARGET_APP: migration-tool
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://app_migrator:${APP_MIGRATOR_PASSWORD:?required}@postgres:5432/ph1_disposable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal_net]
+    mem_limit: 300m
+
+  admin-api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.node
+      args:
+        TARGET_APP: admin-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      ADMIN_API_PORT: 4001
+      DATABASE_URL: postgresql://app_admin:${APP_ADMIN_PASSWORD:?required}@postgres:5432/ph1_disposable
+      ADMIN_WEB_ORIGIN: ${PH1_EDGE_SCHEME:-http}://admin.localhost:${PH1_EDGE_PORT:-8080}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - edge_net
+      - internal_net
+    mem_limit: 400m
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4001/api/v1/health?probe=ready').then(r=>process.exit(r.status===200?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 4
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.node
+      args:
+        TARGET_APP: api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      API_PORT: 4002
+      DATABASE_URL: postgresql://app_runtime:${APP_RUNTIME_PASSWORD:?required}@postgres:5432/ph1_disposable
+      GYM_WEB_ORIGIN: ${PH1_EDGE_SCHEME:-http}://app.localhost:${PH1_EDGE_PORT:-8080}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - edge_net
+      - internal_net
+    mem_limit: 800m
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4002/api/v1/health?probe=ready').then(r=>process.exit(r.status===200?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 4
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.node
+      args:
+        TARGET_APP: worker
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://app_worker:${APP_WORKER_PASSWORD:?required}@postgres:5432/ph1_disposable
+      WORKER_POLL_INTERVAL_MS: ${WORKER_POLL_INTERVAL_MS:-5000}
+      WORKER_LEASE_TTL_MS: ${WORKER_LEASE_TTL_MS:-30000}
+      SHUTDOWN_DRAIN_TIMEOUT_MS: ${SHUTDOWN_DRAIN_TIMEOUT_MS:-30000}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - internal_net
+    mem_limit: 450m
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD","node","-e","process.exit(Date.now()-Number(require('fs').readFileSync('/tmp/ph1-heartbeat','utf8'))<15000?0:1)"]
+      interval: 5s
+      timeout: 4s
+      retries: 4
+
+  marketing-web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+      args:
+        TARGET_WEB: marketing-web
+        GYM_PUBLIC_ORIGIN: ${PH1_EDGE_SCHEME:-http}://app.localhost:${PH1_EDGE_PORT:-8080}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      MARKETING_WEB_ORIGIN: ${PH1_EDGE_SCHEME:-http}://marketing.localhost:${PH1_EDGE_PORT:-8080}
+      GYM_WEB_ORIGIN: ${PH1_EDGE_SCHEME:-http}://app.localhost:${PH1_EDGE_PORT:-8080}
+      ADMIN_WEB_ORIGIN: ${PH1_EDGE_SCHEME:-http}://admin.localhost:${PH1_EDGE_PORT:-8080}
+    networks:
+      - edge_net
+    # Caddy and marketing share the frozen combined 150 MiB envelope.
+    mem_limit: 100m
+
+  admin-web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+      args:
+        TARGET_WEB: admin-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+    networks:
+      - edge_net
+    mem_limit: 350m
+
+  gym-web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+      args:
+        TARGET_WEB: gym-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3002
+    networks:
+      - edge_net
+    mem_limit: 600m
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PH1_EDGE_PORT:-8080}:${PH1_EDGE_CONTAINER_PORT:-80}"
+    volumes:
+      - ../caddy/${PH1_CADDY_CONFIG:-Caddyfile}:/etc/caddy/Caddyfile:ro
+      - ../caddy/routes.caddy:/etc/caddy/routes.caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - marketing-web
+      - admin-web
+      - gym-web
+      - admin-api
+      - api
+    networks:
+      - edge_net
+    mem_limit: 50m

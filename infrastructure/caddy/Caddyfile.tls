@@ -1,0 +1,30 @@
+# Disposable HTTPS only, never production certificate installation or public issuance.
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+	}
+}
+
+import routes.caddy
+
+https://marketing.localhost:{$PH1_TLS_LISTEN_PORT:443} {
+	bind {$PH1_TLS_BIND:0.0.0.0}
+	tls internal
+	import marketing_routes
+}
+
+https://admin.localhost:{$PH1_TLS_LISTEN_PORT:443} {
+	bind {$PH1_TLS_BIND:0.0.0.0}
+	tls internal
+	import admin_routes
+}
+
+https://app.localhost:{$PH1_TLS_LISTEN_PORT:443} {
+	bind {$PH1_TLS_BIND:0.0.0.0}
+	tls internal
+	import gym_routes
+}

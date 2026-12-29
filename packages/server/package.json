@@ -1,0 +1,44 @@
+{
+  "name": "@gym-erp/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./onboarding": {
+      "types": "./dist/onboarding-postgres.d.ts",
+      "default": "./dist/onboarding-postgres.js"
+    },
+    "./platform": {
+      "types": "./dist/platform.d.ts",
+      "default": "./dist/platform.js"
+    },
+    "./gym": {
+      "types": "./dist/gym.d.ts",
+      "default": "./dist/gym.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
+    }
+  },
+  "dependencies": {
+    "@gym-erp/contracts": "workspace:*",
+    "@gym-erp/validation": "workspace:*",
+    "@nestjs/common": "12.7.6",
+    "@nestjs/core": "12.7.6",
+    "@nestjs/platform-express": "12.7.6",
+    "express": "5.3.0",
+    "libphonenumber-js": "1.13.19",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

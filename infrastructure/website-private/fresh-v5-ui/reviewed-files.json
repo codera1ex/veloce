@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "base": "a7b69cd5d10f44bf7abb9eb38bad13e5f7687078",
+  "files": [
+    {
+      "path": "apps/admin-web/src/app/login/Outfit-OFL.txt",
+      "change": "A",
+      "sha256": "e2a6bbb2589b85bac1690ec8f220b22a9c3af9bfda56df6391f7ab491c7a039f"
+    },
+    {
+      "path": "apps/admin-web/src/app/login/Outfit.woff2",
+      "change": "A",
+      "sha256": "6c18d579fd87c3776be068b762cbc83fde3acb543d49eabd3ade842eb987e887"
+    },
+    {
+      "path": "apps/admin-web/src/app/login/page.tsx",
+      "change": "M",
+      "sha256": "b0d07ea84bc13772e07f6c907b4341a442537e19b4b3c8e762f445e85f843828"
+    },
+    {
+      "path": "apps/admin-web/src/app/login/platform-desk.module.css",
+      "change": "A",
+      "sha256": "4787ddf400d41160669583197049ce493fef693d378b783cdd019db18188504e"
+    },
+    {
+      "path": "apps/admin-web/src/app/login/platform-desk.tsx",
+      "change": "M",
+      "sha256": "a39c610dd75f777e240bc0b8153199d8b1417168ca8d31d88193fff1d6b27ab5"
+    },
+    {
+      "path": "apps/admin-web/src/app/login/portal-login.module.css",
+      "change": "M",
+      "sha256": "eaa1d15b06b52a85b2cb9e1abba993f651929cba626d386486afab58230d1ef1"
+    },
+    {
+      "path": "apps/admin-web/src/app/recover/page.tsx",
+      "change": "M",
+      "sha256": "684c36bf15073244be2cad053744e95ce7776d5a8e2f08eb45bef84cfce3eb88"
+    },
+    {
+      "path": "apps/admin-web/src/app/text-length.ts",
+      "change": "A",
+      "sha256": "fca8e8aa14671166ebbf3be4d07fa6df6c8be871176918c2c896b1fc9f5b6e50"
+    },
+    {
+      "path": "apps/gym-web/src/app/login/Outfit-OFL.txt",
+      "change": "A",
+      "sha256": "e2a6bbb2589b85bac1690ec8f220b22a9c3af9bfda56df6391f7ab491c7a039f"
+    },
+    {
+      "path": "apps/gym-web/src/app/login/Outfit.woff2",
+      "change": "A",
+      "sha256": "6c18d579fd87c3776be068b762cbc83fde3acb543d49eabd3ade842eb987e887"
+    },
+    {
+      "path": "apps/gym-web/src/app/login/dashboard.tsx",
+      "change": "M",
+      "sha256": "483d205efac82b8b84fa49521a7d069774f9887226a797704ceea98904fec8f0"
+    },
+    {
+      "path": "apps/gym-web/src/app/login/finance-trend.ts",
+      "change": "A",
+      "sha256": "87c30324c26165124e2d700bc9dd514426e8342e5cec294dbd75ede27f7cb33b"
+    },
+    {
+      "path": "apps/gym-web/src/app/login/finance.tsx",
+      "change": "M",
+      "sha256": "788b52d8c46401a26e2f5224761a3dd358d8591be346877d73b3a9c7e448e4db"
+    },
+    {
+      "path": "apps/gym-web/src/app/login/operations.module.css",
+      "change": "A",
+      "sha256": "0db647bbc6d38e1bdff78127045d0a1cd09a34143ca3c6325f77f91c5a661cf0"
+    },
+    {
+      "path": "apps/gym-web/src/app/login/ordinary-intent.ts",
+      "change": "A",
+      "sha256": "759d46382d150786ee2a41d0040a7896855b1c36e416d49443309a9730957c7a"
+    },
+    {
+      "path": "apps/gym-web/src/app/login/page.tsx",
+      "change": "M",
+      "sha256": "9ebf119d431883224f5fff11392d8a8a77ffc6c939f185b3a4076085fa270d8a"
+    },
+    {
+      "path": "apps/gym-web/src/app/login/portal-login.module.css",
+      "change": "M",
+      "sha256": "93fc2e3ed3eb8eb027006f0253b03fd6005ca7e2c233e46663f2b043a30a5339"
+    },
+    {
+      "path": "apps/gym-web/src/app/login/private-plan.tsx",
+      "change": "M",
+      "sha256": "798d3a83da9f469122808e049401683e5f76cce520924e805315cb84697cb3b7"
+    },
+    {
+      "path": "apps/gym-web/src/app/recover/page.tsx",
+      "change": "M",
+      "sha256": "184d28baca153d8c82a823acc615838071f87ce567ba1c20e8d4b27528341b07"
+    },
+    {
+      "path": "apps/gym-web/src/app/register/registration.tsx",
+      "change": "M",
+      "sha256": "efa16028bf387a4c2ee70b0e8fb7ba014af3481160784986d94a5bc0f3bb868c"
+    },
+    {
+      "path": "apps/gym-web/src/app/reset-password/page.tsx",
+      "change": "M",
+      "sha256": "c3dffec836aa25ad5932ae04ac7ecf07a2d9c37115c273524e2f41bf9df0e9ff"
+    },
+    {
+      "path": "apps/gym-web/src/app/text-length.ts",
+      "change": "A",
+      "sha256": "78cd6efbb7d9ca3c25b274ddc77642133c2a8e9346b04426c51e4698cfe60fcf"
+    },
+    {
+      "path": "infrastructure/website-private/control-v5-ui.mjs",
+      "change": "A",
+      "sha256": "7f01bb5b8523b53abbb1b74a2054a2f9dd6e81ba9f43958b10b89658a2b80293"
+    },
+    {
+      "path": "infrastructure/website-private/fresh-v5-ui/contract.mjs",
+      "change": "A",
+      "sha256": "41d4daed978c70881ec82268dfbe0a46535954a436d0ff1d0461a755bb1c67f1"
+    },
+    {
+      "path": "infrastructure/website-private/fresh-v5-ui/contract.test.mjs",
+      "change": "A",
+      "sha256": "f387491a9380b7b8ed1989a876d2446b6c4d31860f0a1815d5f5c37a9cc4b3b2"
+    },
+    {
+      "path": "infrastructure/website-private/fresh-v5-ui/remediation-r2-reviewed.json",
+      "change": "A",
+      "sha256": "2fdd8161fac58ae97cc6a7a819a1d407dfae5ee14613516a52c9953bf0d18fd2"
+    },
+    {
+      "path": "packages/contracts/src/gym-product-projection.ts",
+      "change": "M",
+      "sha256": "78b75337761b6445cca9536d582c968a80f0521fbd0af8a6131c27d6853e9d3c"
+    },
+    {
+      "path": "packages/contracts/src/member-own-read-fixture.ts",
+      "change": "M",
+      "sha256": "35a6048adee4538f496531fddbe365665f347b0a48c06826b0048ab1c8d99494"
+    },
+    {
+      "path": "packages/contracts/src/membership-preview.ts",
+      "change": "M",
+      "sha256": "eb752b5e8b57ebbfe6a62794dc6fa45c984d1788cb04855d606dd05f88a3bd4e"
+    },
+    {
+      "path": "packages/server/src/private-gym.ts",
+      "change": "M",
+      "sha256": "a9fdcfc869e8bbd359894d6b572885a5db4d7a1cd610fc2b5f3f3778ffc8792b"
+    },
+    {
+      "path": "scripts/staging/restore-cleanup.sh",
+      "change": "A",
+      "sha256": "d14bfe7adee838eed09530efd001f73f09b5ed1370f83d52b596c2c1267da176"
+    },
+    {
+      "path": "scripts/staging/restore-cleanup.test.mjs",
+      "change": "A",
+      "sha256": "0510275b36e7d0628573fc016ee65772d6ff8316a13b6493dadc69fc63e9388d"
+    },
+    {
+      "path": "scripts/staging/restore-isolated.sh",
+      "change": "M",
+      "sha256": "3e9702713cbf6b1cb43060a0ae07a65bd769577e04ffce1d19d4200de02da5ca"
+    },
+    {
+      "path": "tests/phase9/member-own-read.test.mts",
+      "change": "M",
+      "sha256": "c059cec2351e39c0d834ef72ee15f6ccac6a7180ae6ddc2fa57c29c46799faed"
+    },
+    {
+      "path": "tests/remediation/admin-web-draft-af.test.mts",
+      "change": "A",
+      "sha256": "d19e437f4514b9224abc1dc0b9368891d52793ea8c86bf7d3b41a802fc8d774a"
+    },
+    {
+      "path": "tests/remediation/af-gym-intents.test.mts",
+      "change": "A",
+      "sha256": "851ee7ccc1de56dc039abbf01d1a6f39676f8add197b26450c7da282700fe5b9"
+    },
+    {
+      "path": "tests/remediation/auth-web-length.test.mts",
+      "change": "A",
+      "sha256": "af1d6562e6f9e93eeee32aee7c737349134604381cab32ffee50e1ca9ebf1b66"
+    },
+    {
+      "path": "tests/remediation/auth-web-shell.test.mts",
+      "change": "A",
+      "sha256": "a2c9db1d8bb8ee5e1889344be5d4ec989c4d79890756d2f4803403bad337de07"
+    },
+    {
+      "path": "tests/unit/af-c001-product-unicode.spec.ts",
+      "change": "A",
+      "sha256": "8ef7635554d216fee91540d68803a6c18d687f2a8b8a0ab14c3dd7a0c9483487"
+    },
+    {
+      "path": "tests/unit/af-c002-gym-unicode.spec.ts",
+      "change": "A",
+      "sha256": "7827bf9c90a8fa983ec51660a76a4ae93652fb8df093bdb5065e0957aea9a1a2"
+    }
+  ]
+}

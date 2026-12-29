@@ -1,0 +1,8 @@
+# Fresh Phase 4 databases only. Apply after compose.yml.
+# Existing PGDATA requires explicit role provisioning before migration 0004.
+services:
+  postgres:
+    environment:
+      APP_PLATFORM_SVC_PASSWORD: ${APP_PLATFORM_SVC_PASSWORD:?required}
+    volumes:
+      - ./platform-roles.sql:/docker-entrypoint-initdb.d/02-platform-roles.sql:ro
