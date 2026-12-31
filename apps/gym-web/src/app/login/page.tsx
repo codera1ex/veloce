@@ -93,19 +93,21 @@ export default function GymLoginPage() {
     {signedIn&&operations&&workspaceCleared&&<p role="status" className="mt-3 text-sm">Any unsaved workspace fields were cleared for privacy. Review saved records before repeating work.</p>}
     {signedIn ? operations?<>{website&&<PrivatePlan/>}<Dashboard/></>:<p role="status" className="mt-8 rounded-md border border-blue-800 bg-blue-50 p-4">Identity verified. Gym operations are not available in this phase.</p> :
       <>
-        <fieldset disabled={busy} className={`mt-8 space-y-3 ${ui.stagger3}`}>
+        <fieldset disabled={busy} className={`mt-7 space-y-2.5 ${ui.stagger3}`}>
           <legend className="font-semibold">Account type</legend>
           <div className={ui.segmented}>
             <span className={ui.segmentedThumb} aria-hidden="true"/>
-            <label className="flex items-center gap-2"><input type="radio" name="account-type" checked={realm==='owner'} onChange={()=>{setRealm('owner');setShowPassword(false);setMessage('');}}/> Gym Owner</label>
-            <label className="flex items-center gap-2"><input type="radio" name="account-type" checked={realm==='staff'} onChange={()=>{setRealm('staff');setShowPassword(false);setMessage('');}}/> Staff</label>
+            <label className="flex items-center gap-2"><input type="radio" name="account-type" checked={realm==='owner'} onChange={()=>{setRealm('owner');setShowPassword(false);setMessage('');}}/><span>Gym Owner</span></label>
+            <label className="flex items-center gap-2"><input type="radio" name="account-type" checked={realm==='staff'} onChange={()=>{setRealm('staff');setShowPassword(false);setMessage('');}}/><span>Staff</span></label>
           </div>
         </fieldset>
-        <form key={realm} className={`mt-5 space-y-5 ${ui.stagger4}`} onSubmit={submit}>
-          <fieldset disabled={!secure||busy||checking} className="space-y-5">
-            {realm==='owner'?<label className="block font-medium">Email<input required name="email" type="email" autoComplete="username" className={inputClass}/></label>:
-              <><label className="block font-medium">Gym code or domain<input required name="gymSelector" autoComplete="off" spellCheck={false} className={inputClass}/></label>
-              <label className="block font-medium">Username<input required name="username" autoComplete="username" className={inputClass}/></label></>}
+        <form className={`mt-5 space-y-4 ${ui.stagger4}`} onSubmit={submit}>
+          <fieldset disabled={!secure||busy||checking} className={ui.formFields}>
+            <div key={realm} className={ui.roleFields}>
+              {realm==='owner'?<label className="block font-medium">Email<input required name="email" type="email" autoComplete="username" className={inputClass}/></label>:
+                <><label className="block font-medium">Gym code or domain<input required name="gymSelector" autoComplete="off" spellCheck={false} className={inputClass}/></label>
+                <label className="block font-medium">Username<input required name="username" autoComplete="username" className={inputClass}/></label></>}
+            </div>
             <label className="block font-medium">Password<span className={ui.passwordWrap}><input required name="password" type={showPassword?'text':'password'} autoComplete="current-password" className={inputClass}/><button type="button" className={ui.pwToggle} aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></span></label>
             <button type="submit" aria-busy={busy} className={buttonClass}>{busy?'Verifying…':'Sign in'}</button>
           </fieldset>
@@ -113,11 +115,13 @@ export default function GymLoginPage() {
       </>}
     {signedIn&&<button type="button" className={buttonClass+' mt-5'} onClick={async()=>{setMessage('');setWorkspaceCleared(false);if(!await logout())setMessage('Sign-out could not be completed. Retry on the secure connection.');}}>Sign out / switch account</button>}
     {!signedIn&&<PrivateEntry link/>}
-    <a href="/reset-password" className="mt-8 block text-blue-800 underline">Owner forgot password</a>
-    <a href="/recover" className="mt-8 block text-blue-800 underline">Account setup and recovery</a>
-    {unavailable&&!message&&<div role="alert" className="mt-5 rounded-md border border-amber-800 p-3 text-amber-900"><p>Your session could not be checked. Retry the session check before signing in again.</p><button type="button" className="mt-2 font-semibold underline focus-visible:outline-2" onClick={()=>void revalidate()}>Retry session check</button></div>}
+    {unavailable&&!message&&<div role="alert" className="mt-5 rounded-md border border-amber-800 p-3 text-amber-900"><p>Your session could not be checked. Retry the session check before signing in again.</p><button type="button" className={ui.inlineAction} onClick={()=>void revalidate()}>Retry session check</button></div>}
     {message&&<p role="alert" className="mt-5 rounded-md border border-amber-800 p-3 text-amber-900">{message}</p>}
-    <a href="/" className="mt-8 inline-block text-blue-800 underline focus-visible:outline-2 focus-visible:outline-offset-2">Return to portal</a>
+    <nav aria-label="Account links" className={ui.linkRow}>
+      <a href="/reset-password" className={ui.navLink}>Owner forgot password</a>
+      <a href="/recover" className={ui.navLink}>Account setup and recovery</a>
+      <a href="/" className={ui.navLinkMuted}>Return to portal</a>
+    </nav>
     </div>
   </main>;
 }
