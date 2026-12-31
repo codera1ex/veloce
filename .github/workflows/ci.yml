@@ -3,7 +3,32 @@ name: Phase 1 Foundation CI
 on:
   workflow_dispatch:
   push:
-    branches: [phase1-remaining-gates, phase2-identity-isolation, phase3-marketing-signup, phase4-platform-subscriptions, phase3-4-integration, phase1-4-readiness, phase2-3-lifecycle-readiness, phase3-preview-quality, phase4-preview-quality, phase5-gym-operations, phase6-gym-finance-contracts, phase7-saas-gateway-preview, audit-fixes-p1-7, phase3-wf01-least-privilege, phase8-notification-preview, phase9-member-preview, phase10-pilot-readiness, audit-deep-p1-10-ordinary, audit-remediation-astra62-p1-10, st1-001-readiness-inventory, phase4-platform-owning-service]
+    branches:
+      [
+        main,
+        develop,
+        phase1-remaining-gates,
+        phase2-identity-isolation,
+        phase3-marketing-signup,
+        phase4-platform-subscriptions,
+        phase3-4-integration,
+        phase1-4-readiness,
+        phase2-3-lifecycle-readiness,
+        phase3-preview-quality,
+        phase4-preview-quality,
+        phase5-gym-operations,
+        phase6-gym-finance-contracts,
+        phase7-saas-gateway-preview,
+        audit-fixes-p1-7,
+        phase3-wf01-least-privilege,
+        phase8-notification-preview,
+        phase9-member-preview,
+        phase10-pilot-readiness,
+        audit-deep-p1-10-ordinary,
+        audit-remediation-astra62-p1-10,
+        st1-001-readiness-inventory,
+        phase4-platform-owning-service
+      ]
 
 permissions:
   contents: read
@@ -17,7 +42,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
-      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: '1'
       PH1_PRIVATE_CANARY: PH1_ONLY_SERVER_7420
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

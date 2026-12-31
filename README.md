@@ -1,41 +1,48 @@
-# Multi-Tenant Gym Management SaaS — Phase 0 Architecture Baseline
+# ExGYM V5 — Multi-Tenant Gym Management SaaS
 
-| Field | Value |
-| :--- | :--- |
-| Document ID | IDX-01 |
-| Version | 1.0.7-draft |
-| **Status** | `CANDIDATE — PENDING INDEPENDENT REVIEW AND FOUNDER APPROVAL` |
-| **Phase** | `0 — Architecture & Documentation` |
-| **Implementation Authorization** | `NOT GRANTED` |
+Monorepo for an India-focused, multi-tenant Gym Management SaaS (`gym-erp-monorepo`), governed by the Phase 0 Architecture Contract (`v1.0.7-draft` RC1) and [PHASE_0_FREEZE_DISPOSITION.md](docs/phases/PHASE_0_FREEZE_DISPOSITION.md).
 
-## Overview
-This repository currently contains **Phase 0 documentation only** for an India-focused, multi-tenant Gym Management SaaS (`Project Name: TBD`). No application source code, dependencies, migrations, or runtime infrastructure exist.
+## Monorepo Structure
 
-## Documentation Structure
-- `docs/governance/`: [PROJECT_CHARTER.md](docs/governance/PROJECT_CHARTER.md), [DEVELOPMENT_GOVERNANCE.md](docs/governance/DEVELOPMENT_GOVERNANCE.md)
-- `docs/requirements/`: `MVP_REQUIREMENTS.md`, `BUSINESS_RULES.md`, `NON_FUNCTIONAL_REQUIREMENTS.md`, `OPEN_DECISIONS.md`, `TRACEABILITY_MATRIX.md`
-- `docs/research/`: `RESEARCH_SOURCE_REGISTER.md`, `TECH_STACK_RESEARCH.md`
-- `docs/decisions/`: `ARCHITECTURE_DECISIONS.md`
-- `docs/architecture/`: `SYSTEM_ARCHITECTURE.md`, `MODULE_BOUNDARIES.md`, `WEB_APPLICATION_ARCHITECTURE.md`, `ANDROID_APPLICATION_ARCHITECTURE.md`, `TENANT_ISOLATION.md`, `AUTHENTICATION_DESIGN.md`, `AUTHORIZATION_MATRIX.md`, `SUBSCRIPTION_LIFECYCLE.md`, `MEMBERSHIP_LIFECYCLE.md`, `FINANCIAL_RULES.md`, `PAYMENT_GATEWAY_DESIGN.md`, `NOTIFICATION_ARCHITECTURE.md`, `DATA_LIFECYCLE.md`
-- `docs/database/`: `LOGICAL_SCHEMA.md`, `DATA_DICTIONARY.md`, `ENTITY_RELATIONSHIPS.md`, `RLS_POLICY_DESIGN.md`, `DATABASE_CONCURRENCY_DESIGN.md`
-- `docs/api/`: `API_CONTRACTS.md`, `API_ERROR_MODEL.md`
-- `docs/security/`: `SECURITY_REQUIREMENTS.md`, `THREAT_MODEL.md`
-- `docs/testing/`: `TESTING_STRATEGY.md`, `TENANT_ISOLATION_TEST_PLAN.md`
-- `docs/runbooks/`: `VPS_DEPLOYMENT_PLAN.md`, `PRODUCTION_HOSTING_PLAN.md`, `OPERATING_COST_MODEL.md`, `BACKUP_AND_RECOVERY_PLAN.md`, `INCIDENT_RESPONSE_PLAN.md`, `PRE_LAUNCH_CHECKLIST.md`, `PILOT_ACCEPTANCE_PLAN.md`
-- `docs/phases/`: `IMPLEMENTATION_ROADMAP.md`, `DEFINITION_OF_DONE.md`, `PHASE_0_ACCEPTANCE_CRITERIA.md`, `PHASE_0_HANDOFF.md`
-- `audits/`: `MASTER_ISSUE_REGISTER.md`, `CHANGE_HISTORY.md`
+- `apps/`:
+  - `marketing-web`: Public marketing Next.js app (`:3000`)
+  - `admin-web`: Super Admin Next.js portal (`:3001`)
+  - `gym-web`: Gym Owner/Staff/Member Next.js portal (`:3002`)
+  - `admin-api`: Platform Admin NestJS API (`:4001`)
+  - `api`: Gym Workforce & Member NestJS API (`:4002`)
+  - `worker`: PostgreSQL lease-based background job worker
+  - `migration-tool`: Isolated Drizzle/SQL migration runner (`app_migrator` role)
+  - `member-mobile`: Android Member App contract boundary (React Native / Expo deferred to Phase 9)
+- `packages/`:
+  - `config`: Public build/runtime configuration helpers
+  - `contracts`: Client-safe DTOs, business dates, and preview/fixture contracts
+  - `validation`: Pure validation, INR paise arithmetic, and date utilities
+  - `database`: Server-only Drizzle ORM schema, PG pools, and phased SQL migrations
+  - `server`: NestJS modular monolith domain & orchestration ports
+  - `testing`: Shared test helpers
+- `infrastructure/`: Docker Compose stacks (`compose.yml`, `compose.phase4.yml`), Caddy reverse proxy (`Caddyfile`), DB role initialization scripts, and staging/rehearsal tooling
+- `tests/`: Jest unit tests (`unit/`), disposable PostgreSQL integration tests (`integration/`), Playwright E2E specs (`e2e/`), and phase drills (`phase2/`–`phase9/`, `remediation/`)
+- `docs/` & `audits/`: Governing Phase 0 architecture corpus (`v1.0.7-draft` RC1, 48 SHA-256-indexed documents) and issue register
 
-## Governance Notice
-PH0-FREEZE-001 · 24 December 2026 · v1.0.0-rc1. Founder decisions approved as recorded in OPEN_DECISIONS. PH0-REVIEW-001 addressed the preceding candidate. The release checks are author checks. Independent verification of the exact RC1 manifest remains required before final Founder acceptance and freeze. Phase 1 requires separate authorization.
+## Quickstart
 
-PH0-FINAL-001 supersedes the Phase 0 audit sequence only. Original independent Audit A passed and Audit B was conditional on the earlier baseline. Codex authors this amendment and checks C–H together, with no independent credit. A fresh independent ChatGPT review of every candidate document, affected requirement, remediation and aggregate result against exact hashes must cover security, isolation, finance, data integrity, API and operations. Resolve blockers at every severity before separate Founder approval and freeze. Retain findings and reverify changes. Phase 1 needs separate authorization. Future Codex gates remain.
+Requires **Node.js `24.24.0`** and **pnpm `12.30.1`**.
 
-## Revision history
+```bash
+pnpm install --frozen-lockfile
+pnpm verify
+```
 
-- 1.0.0-draft was the manifest-only identity.
-- 1.0.1-draft · 2026-12-23 · Codex · PH0-REM-A-001 · Portable links, local metadata and gates. Superseded by 1.0.2-draft.
-- 1.0.2-draft · 2026-12-24 · Antigravity · PH0-REM-A-002 · Cross-document remediation candidate ready for independent `PH0-REAUD-A-002`. Candidate pending independent verification.
+Other verification commands (Docker Desktop required for integration/runtime):
 
-- 1.0.5-draft · 2026-12-24 · Codex · PH0-FINAL-001 consolidated governance.
+- `pnpm verify:integration` — Disposable PostgreSQL 17 integration suite
+- `pnpm verify:e2e` — Playwright E2E suite
+- `pnpm verify:runtime` / `pnpm verify:tls` — Local HTTP/HTTPS stack verification
 
-- 1.0.7-draft · 2026-12-24 · PH0-FREEZE-001 · RC1 gates.
+## Governing Phase 0 Architecture Corpus
+
+The 48 RC1 Phase 0 documents in `docs/` and `audits/` are preserved untouched as the governing architecture contract:
+
+- **Governance & Freeze:** [PHASE_0_FREEZE_DISPOSITION.md](docs/phases/PHASE_0_FREEZE_DISPOSITION.md), [PROJECT_CHARTER.md](docs/governance/PROJECT_CHARTER.md), [PHASE_0_HANDOFF.md](docs/phases/PHASE_0_HANDOFF.md)
+- **Core Architecture:** [SYSTEM_ARCHITECTURE.md](docs/architecture/SYSTEM_ARCHITECTURE.md), [MODULE_BOUNDARIES.md](docs/architecture/MODULE_BOUNDARIES.md), [TENANT_ISOLATION.md](docs/architecture/TENANT_ISOLATION.md), [ARCHITECTURE_DECISIONS.md](docs/decisions/ARCHITECTURE_DECISIONS.md)
+- **Requirements & Issues:** [MVP_REQUIREMENTS.md](docs/requirements/MVP_REQUIREMENTS.md), [OPEN_DECISIONS.md](docs/requirements/OPEN_DECISIONS.md), [MASTER_ISSUE_REGISTER.md](audits/MASTER_ISSUE_REGISTER.md)
