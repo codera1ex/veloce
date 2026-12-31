@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import ui from '../login/portal-login.module.css';
 import { useAuthSession } from '../login/use-auth-session';
 import { gymApi, type FinanceReport, type OperationsView } from './api';
 import { FinanceSection } from './finance-section';
@@ -12,7 +13,7 @@ import { SettingsSection } from './settings-section';
 type NavTab = 'overview' | 'members' | 'plans' | 'finance' | 'settings';
 
 export function ErpDashboard() {
-  const { signedIn, checking, operations, logout } = useAuthSession();
+  const { signedIn, checking, operations, unavailable, revalidate, logout } = useAuthSession();
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [view, setView] = useState<OperationsView | null>(null);
@@ -63,21 +64,70 @@ export function ErpDashboard() {
     );
   }
 
-  if (!signedIn || !operations) {
+  if (unavailable) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600">ExGYM</p>
-          <h1 className="mt-2 text-2xl font-semibold text-slate-900">Sign in to Gym ERP</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Access your gym&apos;s members, renewals, and payment ledger.
+      <main className={ui.edgeFallbackShell}>
+        <div role="alert" className={ui.edgeFallbackCard}>
+          <p className={ui.edgeFallbackEyebrow}>ExGYM · Connection</p>
+          <h1 className={ui.edgeFallbackTitle}>Session check unavailable</h1>
+          <p className={ui.edgeFallbackCopy}>
+            Your session could not be verified right now. Check your connection and retry.
           </p>
-          <a
-            href="/login"
-            className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
-          >
-            Go to Sign In
-          </a>
+          <div className={ui.edgeFallbackActions}>
+            <button type="button" className={ui.primaryAction} onClick={() => void revalidate()}>
+              Retry session check
+            </button>
+            <a href="/login?next=/dashboard" className={ui.secondaryAction}>
+              Go to Sign In
+            </a>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (!signedIn) {
+    return (
+      <main className={ui.edgeFallbackShell}>
+        <div className={ui.edgeFallbackCard}>
+          <p className={ui.edgeFallbackEyebrow}>ExGYM</p>
+          <h1 className={ui.edgeFallbackTitle}>Sign in to Gym ERP</h1>
+          <p className={ui.edgeFallbackCopy}>
+            Your session has expired or you are signed in to a different portal. Sign in to access
+            members, renewals, and your payment ledger.
+          </p>
+          <div className={ui.edgePortalNote}>
+            Members sign in through the <strong>ExGYM Android app</strong>. Platform
+            administrators should use the Admin Portal.
+          </div>
+          <div className={ui.edgeFallbackActions}>
+            <a href="/login?next=/dashboard" className={ui.primaryAction}>
+              Go to Sign In
+            </a>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (!operations) {
+    return (
+      <main className={ui.edgeFallbackShell}>
+        <div role="status" className={ui.edgeFallbackCard}>
+          <p className={ui.edgeFallbackEyebrow}>ExGYM · Workspace</p>
+          <h1 className={ui.edgeFallbackTitle}>Access paused</h1>
+          <p className={ui.edgeFallbackCopy}>
+            Your gym&apos;s subscription or workspace status requires Owner attention. Contact your
+            Gym Owner or open the workspace overview to check status.
+          </p>
+          <div className={ui.edgeFallbackActions}>
+            <a href="/login" className={ui.primaryAction}>
+              Open workspace
+            </a>
+            <button type="button" className={ui.secondaryAction} onClick={() => void logout()}>
+              Sign out / switch account
+            </button>
+          </div>
         </div>
       </main>
     );

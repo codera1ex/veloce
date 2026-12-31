@@ -27,11 +27,16 @@ export default function AdminLoginPage() {
   const { unavailable, website, signedIn, checking, revalidate, logout } = useAuthSession();
   const [message, setMessage] = useState('');
   const [workspaceCleared, setWorkspaceCleared] = useState(false);
+  const [nextPath, setNextPath] = useState<string | null>(null);
   const inFlight = useRef(false);
   const proofGeneration = useRef(0);
   const factorInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     setSecure(window.location.protocol === 'https:');
+    const rawNext = new URLSearchParams(window.location.search).get('next');
+    if (rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.startsWith('/\\')) {
+      setNextPath(rawNext);
+    }
     const reset = () => {
       document.querySelectorAll<HTMLFormElement>('main form').forEach((form) => form.reset());
       setShowPassword(false);
@@ -615,28 +620,28 @@ export default function AdminLoginPage() {
             ? 'Manage authorized platform operations.'
             : 'Restricted to authorized platform administrators. Multi-factor authentication is required.'}
         </p>
-        {secure && checking && <p role="status">Checking your current session…</p>}
+        {secure && checking && <p role="status" className={ui.edgeStatus}>Checking your current session…</p>}
         {unavailable && !message && (
-          <div role="alert">
-            Your session could not be checked.{' '}
+          <div role="alert" className={ui.edgeAlert}>
+            <p>Your session could not be checked.</p>
             <button type="button" className={ui.inlineAction} onClick={() => void revalidate()}>
               Retry session check
             </button>
           </div>
         )}
         {!secure && (
-          <p role="status" className="mt-4 text-amber-200">
+          <p role="status" className={ui.edgeAlert}>
             Sign-in requires a secure HTTPS connection.
           </p>
         )}
         {signedIn && website && (
-          <p className="mt-3 rounded-md border p-3 text-sm">
+          <p className={ui.edgeStatus}>
             For your privacy, leaving or returning to this workspace may clear unsaved form fields.
             Submit work before switching away.
           </p>
         )}
         {signedIn && website && workspaceCleared && (
-          <p role="status" className="mt-3 text-sm">
+          <p role="status" className={ui.edgeStatus}>
             Any unsaved workspace fields were cleared for privacy. Review saved records before
             repeating work.
           </p>
@@ -727,10 +732,16 @@ export default function AdminLoginPage() {
             )}
           </form>
         )}
+        {!signedIn && (
+          <div className={ui.edgePortalNote}>
+            Gym owners and staff should sign in on the <strong>Gym Portal</strong>. Members sign
+            in exclusively on the <strong>ExGYM Android app</strong>.
+          </div>
+        )}
         {signedIn && (
           <a
-            href="/dashboard"
-            className="mt-4 inline-flex items-center rounded-md bg-cyan-300 px-4 py-2 font-semibold text-slate-950"
+            href={nextPath ?? '/dashboard'}
+            className={`${ui.primaryAction} mt-4`}
           >
             Open Super Admin Dashboard
           </a>
@@ -750,7 +761,7 @@ export default function AdminLoginPage() {
           </button>
         )}
         {message && (
-          <p role="alert" className="mt-5 rounded-md border border-amber-300 p-3 text-amber-200">
+          <p role="alert" className={ui.edgeAlert}>
             {message}
           </p>
         )}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import ui from '../login/portal-login.module.css';
 import { useAuthSession } from '../login/use-auth-session';
 import {
   formatInr,
@@ -16,7 +17,7 @@ type GymFilter =
   'All' | 'NO_PLAN' | 'ACTIVE' | 'GRACE_PERIOD' | 'LOCKED' | 'SUSPENDED' | 'ARCHIVED';
 
 export function AdminDashboard() {
-  const { signedIn, checking, logout } = useAuthSession();
+  const { signedIn, checking, unavailable, revalidate, logout } = useAuthSession();
   const [activeTab, setActiveTab] = useState<AdminTab>('gyms');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -212,25 +213,48 @@ export function AdminDashboard() {
     );
   }
 
+  if (unavailable) {
+    return (
+      <main className={ui.edgeFallbackShell}>
+        <div role="alert" className={ui.edgeFallbackCard}>
+          <p className={ui.edgeFallbackEyebrow}>ExGYM Control · Connection</p>
+          <h1 className={ui.edgeFallbackTitle}>Session check unavailable</h1>
+          <p className={ui.edgeFallbackCopy}>
+            Your Super Admin session could not be verified right now. Check your connection and
+            retry.
+          </p>
+          <div className={ui.edgeFallbackActions}>
+            <button type="button" className={ui.primaryAction} onClick={() => void revalidate()}>
+              Retry session check
+            </button>
+            <a href="/login?next=/dashboard" className={ui.secondaryAction}>
+              Go to Admin Sign In
+            </a>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   if (!signedIn) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600">
-            ExGYM Control
+      <main className={ui.edgeFallbackShell}>
+        <div className={ui.edgeFallbackCard}>
+          <p className={ui.edgeFallbackEyebrow}>ExGYM Control</p>
+          <h1 className={ui.edgeFallbackTitle}>Super Admin Sign-In Required</h1>
+          <p className={ui.edgeFallbackCopy}>
+            Your session has expired or you are signed in to a different portal. Authenticate with
+            your MFA-protected Super Admin account to continue.
           </p>
-          <h1 className="mt-2 text-2xl font-semibold text-slate-900">
-            Super Admin Sign-In Required
-          </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Authenticate with your MFA-protected Super Admin account to manage gyms and plans.
-          </p>
-          <a
-            href="/login"
-            className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
-          >
-            Go to Admin Sign In
-          </a>
+          <div className={ui.edgePortalNote}>
+            Gym owners and staff should use the <strong>Gym Portal</strong>. Members sign in
+            exclusively through the <strong>ExGYM Android app</strong>.
+          </div>
+          <div className={ui.edgeFallbackActions}>
+            <a href="/login?next=/dashboard" className={ui.primaryAction}>
+              Go to Admin Sign In
+            </a>
+          </div>
         </div>
       </main>
     );

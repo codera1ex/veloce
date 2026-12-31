@@ -40,9 +40,9 @@ export default function PlatformRecovery(){
  }
  return <main className={ui.secondary}><div className={ui.secondaryPanel}><div className={ui.brandEyebrow}><span className={ui.brandMark} aria-hidden="true"><i/><i/><i/></span><span>EXGYM <b>/</b> PLATFORM ADMINISTRATION</span></div><h1 className="text-3xl font-bold">Super Admin enrollment and recovery</h1>
   <details className={ui.motionControls}><summary>Motion preferences</summary><label><input type="checkbox" autoComplete="off"/> Reduce decorative motion</label></details>
-  <p className={ui.reducedNote}>Motion reduced by your device preference.</p><p className="mt-4 text-slate-300">Independent custody approval is required. Recovery never signs you in automatically.</p>{!secure&&<p role="status" className="mt-4">Secure HTTPS required.</p>}
+  <p className={ui.reducedNote}>Motion reduced by your device preference.</p><p className="mt-4 text-slate-300">Independent custody approval is required. Recovery never signs you in automatically.</p>{!secure&&<p role="status" className={ui.edgeAlert}>Secure HTTPS required.</p>}
  {stage==='codes'?<section aria-label="Recovery codes" className="mt-6"><h2 className="font-semibold">Store these recovery codes privately. Shown once.</h2><ul className="mt-3 font-mono break-all">{codes.map(c=><li key={c}>{c}</li>)}</ul><button type="button" onClick={()=>{setCodes([]);setStage('done')}} className="mt-5 rounded bg-cyan-300 p-3 text-slate-950">I have stored my codes</button></section>:
- stage==='done'?<p role="status" className="mt-6">Proof completed. Complete independent re-enrollment when required, then return to sign-in.</p>:
+ stage==='done'?<p role="status" className={ui.edgeStatus}>Proof completed. Complete independent re-enrollment when required, then return to sign-in.</p>:
  <form onSubmit={submit} className="mt-6"><fieldset className="space-y-4" disabled={!secure||busy}>
  <div key={stage} className={ui.stepFields}>
  {stage==='begin'&&<><label className="block">Action<select className={inputClass+' bg-slate-900'} value={action} onChange={e=>setAction(e.target.value as Action)}><option value="BOOTSTRAP">Initial enrollment</option><option value="REENROLLMENT">Re-enrollment</option><option value="RECOVERY_CODE">Recovery with a code</option><option value="EMERGENCY_RECOVERY">Emergency recovery</option></select></label><label className="block">Independent proof<input className={inputClass+' bg-slate-900'} name="proof" type="password" autoComplete="off" required/></label>{action==='RECOVERY_CODE'&&<label className="block">Recovery code<input className={inputClass+' bg-slate-900'} name="code" type="password" autoComplete="off" required/></label>}</>}
@@ -50,7 +50,7 @@ export default function PlatformRecovery(){
  {stage==='reset'&&<label className="block">New password<span className={ui.passwordWrap}><input className={inputClass+' bg-slate-900'} name="newPassword" type={showPassword?'text':'password'} autoComplete="new-password" minLength={15} required/><button type="button" className={ui.pwToggle} aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></span></label>}
  </div>
  <button className="rounded bg-cyan-300 px-4 py-3 text-slate-950 font-semibold disabled:opacity-60" aria-busy={busy} type="submit">{busy?'Verifying…':'Continue'}</button></fieldset></form>}
- {error&&<p role="alert" className="mt-4 text-amber-200">{error}</p>}
+ {error&&<p role="alert" className={ui.edgeAlert}>{error}</p>}
  <nav aria-label="Account links" className={ui.linkRow}>
   <a href="/login" className={ui.navLinkMuted}>Return to sign-in</a>
  </nav></div></main>;

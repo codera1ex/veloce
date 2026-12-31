@@ -20,8 +20,11 @@ export default function GymLoginPage() {
   const {website,operations,signedIn,checking,unavailable,revalidate,logout}=useAuthSession();
   const [message,setMessage]=useState('');
   const [workspaceCleared,setWorkspaceCleared]=useState(false);
+  const [nextPath,setNextPath]=useState<string|null>(null);
   const inFlight=useRef(false);
   useEffect(()=>{setSecure(window.location.protocol==='https:');
+   const rawNext=new URLSearchParams(window.location.search).get('next');
+   if(rawNext&&rawNext.startsWith('/')&&!rawNext.startsWith('//')&&!rawNext.startsWith('/\\'))setNextPath(rawNext);
    const reset=()=>document.querySelectorAll<HTMLFormElement>('main form').forEach(form=>form.reset());
    const visibility=()=>{if(document.visibilityState==='hidden')reset()};
    window.addEventListener('pagehide',reset);document.addEventListener('visibilitychange',visibility);
@@ -87,11 +90,12 @@ export default function GymLoginPage() {
     <h1 className={`mt-2 text-3xl font-bold ${ui.stagger2}`}>{signedIn?'Gym workspace':'Gym sign-in'}</h1>
     <p className={`mt-4 text-slate-700 ${ui.stagger2}`}>{signedIn?'Manage your permitted gym operations.':'Choose your own workplace account. Member sign-in belongs to the dedicated Android app.'}</p>
     <p className={`mt-3 rounded-md bg-slate-100 p-3 text-sm text-slate-700 ${ui.stagger3}`} data-staff-cue={realm==='staff'}>Using a shared reception computer? Sign out before handing over to another staff member. Keep passwords private and use your individual account.</p>
-    {secure&&checking&&<p role="status" className="mt-4 text-slate-700">Checking your current session…</p>}
-    {!secure&&<p role="status" className="mt-4 text-amber-900">Sign-in requires a secure HTTPS connection.</p>}
-    {signedIn&&operations&&<p className="mt-3 rounded-md border p-3 text-sm">For your privacy, leaving or returning to this workspace may clear unsaved form fields. Submit work before switching away.</p>}
-    {signedIn&&operations&&workspaceCleared&&<p role="status" className="mt-3 text-sm">Any unsaved workspace fields were cleared for privacy. Review saved records before repeating work.</p>}
-    {signedIn ? operations?<>{website&&<PrivatePlan/>}<Dashboard/></>:<p role="status" className="mt-8 rounded-md border border-blue-800 bg-blue-50 p-4">Identity verified. Gym operations are not available in this phase.</p> :
+    {secure&&checking&&<p role="status" className={ui.edgeStatus}>Checking your current session…</p>}
+    {!secure&&<p role="status" className={ui.edgeAlert}>Sign-in requires a secure HTTPS connection.</p>}
+    {signedIn&&operations&&<p className={ui.edgeStatus}>For your privacy, leaving or returning to this workspace may clear unsaved form fields. Submit work before switching away.</p>}
+    {signedIn&&operations&&workspaceCleared&&<p role="status" className={ui.edgeStatus}>Any unsaved workspace fields were cleared for privacy. Review saved records before repeating work.</p>}
+    {signedIn&&operations&&nextPath&&<a href={nextPath} className={`${ui.primaryAction} mt-4`}>Continue to Gym ERP</a>}
+    {signedIn ? operations?<>{website&&<PrivatePlan/>}<Dashboard/></>:<p role="status" className={ui.edgeStatus}>Identity verified. Gym operations are not available in this phase.</p> :
       <>
         <fieldset disabled={busy} className={`mt-7 space-y-2.5 ${ui.stagger3}`}>
           <legend className="font-semibold">Account type</legend>
@@ -114,9 +118,10 @@ export default function GymLoginPage() {
         </form>
       </>}
     {signedIn&&<button type="button" className={buttonClass+' mt-5'} onClick={async()=>{setMessage('');setWorkspaceCleared(false);if(!await logout())setMessage('Sign-out could not be completed. Retry on the secure connection.');}}>Sign out / switch account</button>}
+    {!signedIn&&<div className={ui.edgePortalNote}>Gym members sign in exclusively through the <strong>ExGYM Android app</strong>. Platform administrators should use the dedicated Admin Portal.</div>}
     {!signedIn&&<PrivateEntry link/>}
-    {unavailable&&!message&&<div role="alert" className="mt-5 rounded-md border border-amber-800 p-3 text-amber-900"><p>Your session could not be checked. Retry the session check before signing in again.</p><button type="button" className={ui.inlineAction} onClick={()=>void revalidate()}>Retry session check</button></div>}
-    {message&&<p role="alert" className="mt-5 rounded-md border border-amber-800 p-3 text-amber-900">{message}</p>}
+    {unavailable&&!message&&<div role="alert" className={ui.edgeAlert}><p>Your session could not be checked. Retry the session check before signing in again.</p><button type="button" className={ui.inlineAction} onClick={()=>void revalidate()}>Retry session check</button></div>}
+    {message&&<p role="alert" className={ui.edgeAlert}>{message}</p>}
     <nav aria-label="Account links" className={ui.linkRow}>
       <a href="/reset-password" className={ui.navLink}>Owner forgot password</a>
       <a href="/recover" className={ui.navLink}>Account setup and recovery</a>

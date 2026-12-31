@@ -54,14 +54,14 @@ export default function OwnerResetPage(){
   <details className={ui.motionControls}><summary>Motion preferences</summary><label><input type="checkbox" autoComplete="off"/> Reduce decorative motion</label></details>
   <p className={ui.reducedNote}>Motion reduced by your device preference.</p>
   <p className="mt-4 text-slate-700">Use the private link from your registered mailbox. Choose a unique password of 15–128 characters.</p>
-  {done?<p role="status" className="mt-5">Password reset. Sign in again using your new password.</p>:requested?<p role="status" className="mt-5">If the account is eligible, a reset link will be sent privately to the registered mailbox.</p>:!ready?<form onSubmit={requestLink} className="mt-6 space-y-4"><label className="block">Registered email<input required name="email" type="email" autoComplete="email" disabled={!secure||busy} className="mt-2 block w-full rounded border border-slate-500 px-3 py-2"/></label><button type="submit" aria-busy={busy} disabled={!secure||busy} className="rounded bg-blue-800 px-4 py-3 font-semibold text-white disabled:opacity-60">{busy?'Sending…':'Request reset link'}</button></form>:
+  {done?<p role="status" className={ui.edgeStatus}>Password reset. Sign in again using your new password.</p>:requested?<p role="status" className={ui.edgeStatus}>If the account is eligible, a reset link will be sent privately to the registered mailbox.</p>:!ready?<form onSubmit={requestLink} className="mt-6 space-y-4"><label className="block">Registered email<input required name="email" type="email" autoComplete="email" disabled={!secure||busy} className="mt-2 block w-full rounded border border-slate-500 px-3 py-2"/></label><button type="submit" aria-busy={busy} disabled={!secure||busy} className="rounded bg-blue-800 px-4 py-3 font-semibold text-white disabled:opacity-60">{busy?'Sending…':'Request reset link'}</button></form>:
    <form onSubmit={submit} className="mt-6 space-y-4">
     <label className="block">New password<span className={ui.passwordWrap}><input required name="password" type={showPassword?'text':'password'} autoComplete="new-password" maxLength={256} onInput={(e)=>setCodePointLimit(e.currentTarget,128,15)}
      disabled={!ready||busy} className="mt-2 block w-full rounded border border-slate-500 px-3 py-2"/><button type="button" className={ui.pwToggle} aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></span></label>
     <button type="submit" aria-busy={busy} disabled={!ready||busy} className="rounded bg-blue-800 px-4 py-3 font-semibold text-white disabled:opacity-60">{busy?'Verifying…':'Reset password'}</button>
    </form>}
   {!done&&(ready||requested)&&<button type="button" disabled={busy} className={`mt-4 ${ui.inlineAction}`} onClick={()=>{if(inFlight.current)return;proof.current=null;setReady(false);setRequested(false);setShowPassword(false);setMessage('');}}>Request a new reset link</button>}
-  {message&&<p role="alert" className="mt-4 text-amber-900">{message}</p>}
+  {message&&<p role="alert" className={ui.edgeAlert}>{message}</p>}
   <nav aria-label="Account links" className={ui.linkRow}>
     <a className={ui.navLinkMuted} href="/login">Return to sign-in</a>
   </nav>
