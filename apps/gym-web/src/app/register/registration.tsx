@@ -21,21 +21,38 @@ export function PrivateEntry({ link = false }: { link?: boolean }) {
       </a>
     ) : null;
   return (
-    <main className={ui.secondary}><div className={ui.secondaryPanel}><div className={ui.brandEyebrow}><span className={ui.brandMark} aria-hidden="true"><i/><i/><i/></span><span>EXGYM <b>/</b> GYM WORKFORCE</span></div>
-      <h1 className="my-5 text-3xl font-bold">Register your gym</h1>
-  <details className={ui.motionControls}><summary>Motion preferences</summary><label><input type="checkbox" autoComplete="off"/> Reduce decorative motion</label></details>
-  <p className={ui.reducedNote}>Motion reduced by your device preference.</p>
-      {available ? (
-        <Registration />
-      ) : (
-        <p role="status">
-          {available === null ? 'Checking availability…' : 'Private registration unavailable.'}
-        </p>
-      )}
-      <a href="/login" className="mt-6 block text-blue-800 underline">
-        Already have an account? Sign in
-      </a>
-    </div></main>
+    <main className={ui.secondary}>
+      <div className={ui.secondaryPanel}>
+        <div className={ui.brandEyebrow}>
+          <span className={ui.brandMark} aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span>
+            EXGYM <b>/</b> GYM WORKFORCE
+          </span>
+        </div>
+        <h1 className="my-5 text-3xl font-bold">Register your gym</h1>
+        <details className={ui.motionControls}>
+          <summary>Motion preferences</summary>
+          <label>
+            <input type="checkbox" autoComplete="off" /> Reduce decorative motion
+          </label>
+        </details>
+        <p className={ui.reducedNote}>Motion reduced by your device preference.</p>
+        {available ? (
+          <Registration />
+        ) : available === null ? (
+          <p role="status">Checking availability…</p>
+        ) : (
+          <LiveRegistration />
+        )}
+        <a href="/login" className="mt-6 block text-blue-800 underline">
+          Already have an account? Sign in
+        </a>
+      </div>
+    </main>
   );
 }
 
@@ -63,7 +80,9 @@ function Registration() {
     e.preventDefault();
     if (busy) return;
     const form = e.currentTarget;
-    for (const input of form.querySelectorAll<HTMLInputElement>('input[name=gym], input[name=owner]')) {
+    for (const input of form.querySelectorAll<HTMLInputElement>(
+      'input[name=gym], input[name=owner]'
+    )) {
       setCodePointLimit(input, 120);
     }
     const passwordInput = form.querySelector<HTMLInputElement>('input[name=password]');
@@ -134,7 +153,13 @@ function Registration() {
             <>
               <label>
                 Gym name
-                <input required pattern=".*\S.*" name="gym" maxLength={240} onInput={(e) => setCodePointLimit(e.currentTarget, 120)} />
+                <input
+                  required
+                  pattern=".*\S.*"
+                  name="gym"
+                  maxLength={240}
+                  onInput={(e) => setCodePointLimit(e.currentTarget, 120)}
+                />
               </label>
               <label>
                 Gym code
@@ -142,7 +167,13 @@ function Registration() {
               </label>
               <label>
                 Owner name
-                <input required pattern=".*\S.*" name="owner" maxLength={240} onInput={(e) => setCodePointLimit(e.currentTarget, 120)} />
+                <input
+                  required
+                  pattern=".*\S.*"
+                  name="owner"
+                  maxLength={240}
+                  onInput={(e) => setCodePointLimit(e.currentTarget, 120)}
+                />
               </label>
               <label>
                 Owner email
@@ -188,6 +219,110 @@ function Registration() {
     </>
   );
 }
+function LiveRegistration() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [receipt, setReceipt] = useState<string | null>(null);
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const form = e.currentTarget;
+    const displayNameInput = form.querySelector<HTMLInputElement>('input[name=displayName]');
+    if (displayNameInput) setCodePointLimit(displayNameInput, 120);
+    if (!form.reportValidity()) return;
+
+    const data = new FormData(form);
+    const displayName = String(data.get('displayName') ?? '').trim();
+    const email = String(data.get('email') ?? '')
+      .trim()
+      .toLowerCase();
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch('/api/v1/onboarding/register', {
+        method: 'POST',
+        cache: 'no-store',
+        redirect: 'error',
+        headers: { 'content-type': 'application/json', 'x-exgym-request': '1' },
+        body: JSON.stringify({ displayName, email, requestRef: crypto.randomUUID() })
+      });
+      if (r.status === 429) {
+        setError('Too many attempts. Please wait before retrying.');
+        return;
+      }
+      if (r.status === 409) {
+        setError('An account or registration request with this email already exists.');
+        return;
+      }
+      if (!r.ok) {
+        setError('Registration is currently unavailable or invalid. Please check your details.');
+        return;
+      }
+      const res = (await r.json()) as { requestRef?: string };
+      setReceipt(res.requestRef ?? 'submitted');
+    } catch {
+      setError('Unable to reach registration service. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (receipt) {
+    return (
+      <div
+        role="status"
+        className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900"
+      >
+        <p className="font-semibold">Registration request submitted</p>
+        <p className="mt-1">
+          Reference: <span className="font-mono text-xs">{receipt}</span>. Check your email for
+          activation instructions.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+      <fieldset disabled={busy} className="space-y-4">
+        <label className="block text-sm font-medium text-slate-800">
+          Gym Name
+          <input
+            name="displayName"
+            required
+            placeholder="Ironworks Fitness"
+            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+          />
+        </label>
+        <label className="block text-sm font-medium text-slate-800">
+          Owner Email
+          <input
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            placeholder="owner@example.com"
+            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+          />
+        </label>
+        {error && (
+          <p role="alert" className="text-xs text-rose-600">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={busy}
+          className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+        >
+          {busy ? 'Submitting…' : 'Start Free Pilot'}
+        </button>
+      </fieldset>
+    </form>
+  );
+}
+
 export default function Register() {
   return <PrivateEntry />;
 }

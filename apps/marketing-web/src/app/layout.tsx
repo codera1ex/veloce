@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Gym Management SaaS — Synthetic Preview',
-  description: 'Public development preview with illustrative fixture plans only. No real registration or selection.',
-  robots: {index:false,follow:false}
+  title: 'ExGYM — Multi-Tenant Gym Management SaaS',
+  description:
+    'Manage gym memberships, partial payments, dues, and staff permissions from one dedicated portal.'
 };
 
 export default function RootLayout({

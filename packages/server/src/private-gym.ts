@@ -15,6 +15,20 @@ export function readPrivateGymMode(env: Record<string, string | undefined>) {
   return true;
 }
 
+export function readLiveGymOperationsConfig(env: Record<string, string | undefined>): {
+  enabled: boolean;
+} {
+  const value = env.PHASE56_GYM_OPERATIONS_ENABLED;
+  if (value !== undefined && value !== 'true' && value !== 'false') {
+    throw new Error('Invalid Phase56 gym operations switch');
+  }
+  const enabled = value === 'true';
+  if (enabled && env.PHASE2_AUTH_ENABLED !== 'true') {
+    throw new Error('Phase 2 auth prerequisite required for Phase 5/6 gym operations');
+  }
+  return { enabled };
+}
+
 interface Context {
   tenantId: string;
   ownerId: string;

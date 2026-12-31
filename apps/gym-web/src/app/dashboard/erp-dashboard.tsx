@@ -1,0 +1,220 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useAuthSession } from '../login/use-auth-session';
+import { gymApi, type FinanceReport, type OperationsView } from './api';
+import { FinanceSection } from './finance-section';
+import { MembersSection } from './members-section';
+import { OverviewSection } from './overview-section';
+import { PlansSection } from './plans-section';
+import { SettingsSection } from './settings-section';
+
+type NavTab = 'overview' | 'members' | 'plans' | 'finance' | 'settings';
+
+export function ErpDashboard() {
+  const { signedIn, checking, operations, logout } = useAuthSession();
+  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [view, setView] = useState<OperationsView | null>(null);
+  const [report, setReport] = useState<FinanceReport | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  const [openAddMember, setOpenAddMember] = useState(false);
+  const [openPaymentModal, setOpenPaymentModal] = useState(false);
+  const [openExpenseModal, setOpenExpenseModal] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const nextView = await gymApi<OperationsView>('operations', { op: 'read' });
+      if (nextView.role === 'OWNER' && !nextView.readOnly) {
+        const staffRes = await gymApi<{ staff: OperationsView['staff'] }>('staff');
+        nextView.staff = staffRes.staff;
+      }
+      setView(nextView);
+      if (!nextView.readOnly) {
+        try {
+          const nextReport = await gymApi<FinanceReport>('operations', { op: 'report' });
+          setReport(nextReport);
+        } catch {
+          setReport(null);
+        }
+      }
+    } catch {
+      setLoadError('Unable to load gym operations. Please verify your session.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (signedIn && operations) {
+      void refresh();
+    }
+  }, [signedIn, operations, refresh]);
+
+  if (checking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">
+        Checking session...
+      </div>
+    );
+  }
+
+  if (!signedIn || !operations) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
+          <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600">ExGYM</p>
+          <h1 className="mt-2 text-2xl font-semibold text-slate-900">Sign in to Gym ERP</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Access your gym&apos;s members, renewals, and payment ledger.
+          </p>
+          <a
+            href="/login"
+            className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            Go to Sign In
+          </a>
+        </div>
+      </main>
+    );
+  }
+
+  const isOwner = view?.role === 'OWNER';
+  const navItems: { id: NavTab; label: string; ownerOnly?: boolean }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'members', label: 'Members' },
+    {
+      id: 'plans',
+      label: 'Plans & Renewals',
+      ownerOnly: !view?.keys.includes('plans.view') && !view?.keys.includes('membership.renew')
+    },
+    { id: 'finance', label: 'Finance' },
+    { id: 'settings', label: 'Staff & Settings', ownerOnly: true }
+  ];
+  const visibleNav = navItems.filter((item) => !item.ownerOnly || isOwner);
+
+  function handleQuickAction(action: 'add-member' | 'collect-payment' | 'add-expense') {
+    if (action === 'add-member') {
+      setActiveTab('members');
+      setOpenAddMember(true);
+    } else if (action === 'collect-payment') {
+      setActiveTab('finance');
+      setOpenPaymentModal(true);
+    } else {
+      setActiveTab('finance');
+      setOpenExpenseModal(true);
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-64 border-r border-slate-200 bg-white transition-transform lg:static lg:translate-x-0 ${
+          drawerOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-6">
+          <span className="text-base font-bold tracking-tight text-slate-900">ExGYM ERP</span>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(false)}
+            className="text-xs font-medium text-slate-500 lg:hidden"
+          >
+            Close
+          </button>
+        </div>
+        <nav aria-label="Gym dashboard navigation" className="space-y-1 p-4">
+          {visibleNav.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setActiveTab(item.id);
+                setDrawerOpen(false);
+              }}
+              className={`flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
+                activeTab === item.id
+                  ? 'bg-indigo-50 text-indigo-700'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 lg:hidden"
+            >
+              Menu
+            </button>
+            <span className="text-sm font-semibold text-slate-900">Gym Workspace</span>
+            {view && (
+              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                {view.role}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Log out
+          </button>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-8">
+          {loadError && (
+            <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+              {loadError}
+            </div>
+          )}
+          {loading && !view ? (
+            <p className="text-sm text-slate-500">Loading gym workspace...</p>
+          ) : view ? (
+            <>
+              {activeTab === 'overview' && (
+                <OverviewSection view={view} report={report} onQuickAction={handleQuickAction} />
+              )}
+              {activeTab === 'members' && (
+                <MembersSection
+                  view={view}
+                  report={report}
+                  openAddModal={openAddMember}
+                  onCloseAddModal={() => setOpenAddMember(false)}
+                  onRefresh={refresh}
+                />
+              )}
+              {activeTab === 'plans' && <PlansSection view={view} onRefresh={refresh} />}
+              {activeTab === 'finance' && (
+                <FinanceSection
+                  view={view}
+                  report={report}
+                  openPaymentModal={openPaymentModal}
+                  openExpenseModal={openExpenseModal}
+                  onClosePaymentModal={() => setOpenPaymentModal(false)}
+                  onCloseExpenseModal={() => setOpenExpenseModal(false)}
+                  onRefresh={refresh}
+                />
+              )}
+              {activeTab === 'settings' && isOwner && (
+                <SettingsSection view={view} onRefresh={refresh} />
+              )}
+            </>
+          ) : null}
+        </main>
+      </div>
+    </div>
+  );
+}

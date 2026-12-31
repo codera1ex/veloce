@@ -1,0 +1,148 @@
+'use client';
+
+import { formatInrFromPaise, parsePaiseString } from '@gym-erp/validation';
+
+export type PlanTerm = {
+  id: string;
+  revision: number;
+  name: string;
+  durationValue: number;
+  durationUnit: string;
+  pricePaise: string;
+  active: boolean;
+};
+
+export type MemberTerm = {
+  name: string;
+  start: string;
+  end: string;
+  status: string;
+  pricePaise: string;
+  kind?: string;
+};
+
+export type MemberRecord = {
+  id: string;
+  revision: number;
+  name: string;
+  whatsapp?: string;
+  phone?: string;
+  dob?: string;
+  archived: boolean;
+  terms: MemberTerm[];
+};
+
+export type StaffRecord = {
+  id: string;
+  username: string;
+  status: string;
+  keys: string[];
+  permission_version: string;
+};
+
+export type FinanceBalance = {
+  charge: string;
+  member: string;
+  amountPaise: string;
+  outstandingPaise: string;
+  dueDate: string | null;
+  date: string;
+};
+
+export type FinanceEntry = {
+  op: string;
+  request: string;
+  date: string;
+  recordedAt: string;
+  member?: string;
+  payment?: string;
+  amountPaise: string | null;
+  expense?: string;
+  category?: string;
+  reason?: string;
+  replaces?: string;
+};
+
+export type FinanceReport = {
+  from: string;
+  to: string;
+  asOf: string;
+  history: FinanceEntry[];
+  balances: FinanceBalance[];
+  grossCollectionsPaise: string;
+  reversedPaise: string;
+  collectionsPaise: string;
+  expensesPaise: string;
+  surplusPaise: string;
+  outstandingPaise: string;
+  dueNowPaise: string;
+};
+
+export type OperationsView = {
+  today: string;
+  state: string;
+  role: string;
+  readOnly: boolean;
+  keys: string[];
+  members?: MemberRecord[];
+  plans?: PlanTerm[];
+  staff?: StaffRecord[];
+};
+
+export const STAFF_PERMISSION_KEYS = [
+  'members.view',
+  'members.register',
+  'members.edit',
+  'plans.view',
+  'membership.renew',
+  'payments.record',
+  'recovery.issue'
+] as const;
+
+export function formatInr(paise: string | null | undefined): string {
+  if (!paise) return '₹0.00';
+  try {
+    return formatInrFromPaise(parsePaiseString(paise));
+  } catch {
+    return '₹0.00';
+  }
+}
+
+export function getCsrfToken(): string {
+  return (
+    document.cookie
+      .split(';')
+      .map((v) => v.trim())
+      .find((v) => v.startsWith('__Host-gym-csrf='))
+      ?.slice('__Host-gym-csrf='.length) ?? ''
+  );
+}
+
+export async function gymApi<T = Record<string, unknown>>(
+  path: string,
+  body?: Record<string, unknown>,
+  method = body ? 'POST' : 'GET'
+): Promise<T> {
+  const response = await fetch('/api/v1/gym/' + path, {
+    method,
+    cache: 'no-store',
+    credentials: 'same-origin',
+    redirect: 'error',
+    headers: body
+      ? {
+          'content-type': 'application/json',
+          'x-exgym-request': '1',
+          'x-csrf-token': getCsrfToken()
+        }
+      : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!response.ok) {
+    throw new Error(String(response.status));
+  }
+  return (response.status === 204 ? {} : await response.json()) as T;
+}
+
+export function hasPermission(view: OperationsView, key: string): boolean {
+  return view.role === 'OWNER' || view.keys.includes(key);
+}

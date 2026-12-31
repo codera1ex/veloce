@@ -1,22 +1,59 @@
-import {readPrivateGymMode,privateGym,assertPhase3RuntimeDisabled} from '@gym-erp/server/gym';
-import { DEFAULT_TIMING_CONFIG, readMaintenance, readPositiveInt, readPublicWebOrigins } from '@gym-erp/config';
+import { createHash, randomUUID } from 'node:crypto';
 import {
-  privateGymStore,attestIdentityInventory,checkDatabaseReadiness,
+  readPrivateGymMode,
+  readLiveGymOperationsConfig,
+  privateGym,
+  assertPhase3RuntimeDisabled,
+  readPhase3OnboardingConfig,
+  createPostgresOnboarding,
+  bootstrapGymServer,
+  createStructuredLogger,
+  IdentityService,
+  readIdentityConfig,
+  createRecoveryHttpPort,
+  readAssistanceAdapter,
+  readMailboxDelivery,
+  getSyntheticSaasCatalog,
+  type OnboardingHttpOptions
+} from '@gym-erp/server/gym';
+import {
+  DEFAULT_TIMING_CONFIG,
+  readMaintenance,
+  readPositiveInt,
+  readPublicWebOrigins
+} from '@gym-erp/config';
+import {
+  privateGymStore,
+  attestIdentityInventory,
+  checkDatabaseReadiness,
   createBoundedPool,
   createDrizzleDb,
   pingSchemaVersion,
-  createAuthStore,checkIdentitySchema,RecoveryStore,OwnerRecoveryStore,OwnerMailDispatcher,readOwnerMailKey
+  createAuthStore,
+  checkIdentitySchema,
+  RecoveryStore,
+  OwnerRecoveryStore,
+  OwnerMailDispatcher,
+  readOwnerMailKey,
+  createOnboardingPersistence
 } from '@gym-erp/database';
-import { bootstrapGymServer, createStructuredLogger,IdentityService,readIdentityConfig,createRecoveryHttpPort,readAssistanceAdapter,readMailboxDelivery } from '@gym-erp/server/gym';
 
 async function main(): Promise<void> {
   assertPhase3RuntimeDisabled(process.env);
-  const staging=readPrivateGymMode(process.env);
+  const onboardingConfig = readPhase3OnboardingConfig(process.env);
+  const liveGymOps = readLiveGymOperationsConfig(process.env);
+  const staging = readPrivateGymMode(process.env);
   const port = readPositiveInt(process.env.API_PORT, 4002);
   if (port > 65535) throw new Error('Invalid port');
   const maintenance = readMaintenance(process.env.MAINTENANCE_MODE);
   const syntheticCatalog = process.env.PHASE3_SYNTHETIC_CATALOG_ENABLED;
-  if (syntheticCatalog !== undefined && syntheticCatalog !== 'true' && syntheticCatalog !== 'false') throw new Error('Invalid synthetic catalog setting');
+  if (
+    syntheticCatalog !== undefined &&
+    syntheticCatalog !== 'true' &&
+    syntheticCatalog !== 'false'
+  ) {
+    throw new Error('Invalid synthetic catalog setting');
+  }
   const host = process.env.HOST ?? '127.0.0.1';
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
@@ -26,20 +63,134 @@ async function main(): Promise<void> {
   const origins = readPublicWebOrigins(process.env);
   const pool = createBoundedPool({ connectionString: databaseUrl, max: 10 });
   const db = createDrizzleDb(pool);
-  const settings=readIdentityConfig(process.env,'gym',origins.gymWebOrigin);
-  if(staging&&(!settings||process.env.NODE_ENV==='production'||host!=='127.0.0.1'||settings.config.suffix!=='example.invalid'))
+  const settings = readIdentityConfig(process.env, 'gym', origins.gymWebOrigin);
+  if (
+    staging &&
+    (!settings ||
+      process.env.NODE_ENV === 'production' ||
+      host !== '127.0.0.1' ||
+      settings.config.suffix !== 'example.invalid')
+  ) {
     throw Error('Private synthetic host required');
-  const schemaReady=()=>staging?attestIdentityInventory(pool,'PRIVATE_GYM').then(x=>x.ok):checkIdentitySchema(pool);
-  if(settings&&(!await schemaReady()||!await checkDatabaseReadiness(pool,'app_runtime')))throw Error('Identity schema or role unavailable');
-  const authStore=settings?createAuthStore(pool):null;
-  const identityService=settings&&authStore?new IdentityService(authStore,settings.config):null;
-  const evidence=settings&&authStore?readAssistanceAdapter(process.env,origins.gymWebOrigin,ref=>authStore.workforceIdentity(ref)):undefined;
-  const mailbox=settings&&!staging?readMailboxDelivery(process.env,origins.gymWebOrigin):undefined;
-  const delivery=settings&&identityService&&mailbox?new OwnerMailDispatcher(pool,mailbox,readOwnerMailKey(process.env,[...Object.values(settings.config.keys),settings.config.selectorKey!]),token=>identityService.digest('WORKFORCE','owner-reset',token)):undefined;
-  const identity=settings&&identityService?{operations:staging?privateGym(identityService,privateGymStore(pool)):undefined,service:identityService,origin:origins.gymWebOrigin,trustedProxies:settings.trustedProxies,recovery:createRecoveryHttpPort(identityService,authStore!,new RecoveryStore(pool,evidence),new OwnerRecoveryStore(pool,mailbox))}:undefined;
-  let dispatchHandle:ReturnType<OwnerMailDispatcher['start']>|undefined;
+  }
+  const schemaReady = () =>
+    staging
+      ? attestIdentityInventory(pool, 'PRIVATE_GYM').then((x) => x.ok)
+      : checkIdentitySchema(pool);
+  if (
+    settings &&
+    (!(await schemaReady()) || !(await checkDatabaseReadiness(pool, 'app_runtime')))
+  ) {
+    throw Error('Identity schema or role unavailable');
+  }
+  const authStore = settings ? createAuthStore(pool) : null;
+  const identityService =
+    settings && authStore ? new IdentityService(authStore, settings.config) : null;
+  const evidence =
+    settings && authStore
+      ? readAssistanceAdapter(process.env, origins.gymWebOrigin, (ref) =>
+          authStore.workforceIdentity(ref)
+        )
+      : undefined;
+  const mailbox =
+    settings && !staging ? readMailboxDelivery(process.env, origins.gymWebOrigin) : undefined;
+  const delivery =
+    settings && identityService && mailbox
+      ? new OwnerMailDispatcher(
+          pool,
+          mailbox,
+          readOwnerMailKey(process.env, [
+            ...Object.values(settings.config.keys),
+            settings.config.selectorKey!
+          ]),
+          (token) => identityService.digest('WORKFORCE', 'owner-reset', token)
+        )
+      : undefined;
+  const operationsEnabled = staging || liveGymOps.enabled;
+  const identity =
+    settings && identityService
+      ? {
+          operations: operationsEnabled
+            ? privateGym(identityService, privateGymStore(pool))
+            : undefined,
+          service: identityService,
+          origin: origins.gymWebOrigin,
+          trustedProxies: settings.trustedProxies,
+          recovery: createRecoveryHttpPort(
+            identityService,
+            authStore!,
+            new RecoveryStore(pool, evidence),
+            new OwnerRecoveryStore(pool, mailbox)
+          )
+        }
+      : undefined;
 
-  let sweep:NodeJS.Timeout|undefined,sweepWork:Promise<void>|undefined;
+  let onboarding: OnboardingHttpOptions | undefined;
+  if (onboardingConfig.enabled && settings && identityService) {
+    const onboardingPersistence = createOnboardingPersistence(pool);
+    const postgresOnboarding = createPostgresOnboarding(
+      {
+        consumeInitialActivation: (input) => onboardingPersistence.consumeInitialActivation(input),
+        attemptActivationDelivery: (tenantId, intentRef, digest, deliver) =>
+          onboardingPersistence.attemptActivationDelivery(tenantId, intentRef, digest, deliver),
+        bootstrap: (fn, issue) => onboardingPersistence.bootstrap(fn, issue)
+      },
+      identityService,
+      async (_intentRef, _token) => undefined
+    );
+
+    onboarding = {
+      origin: origins.gymWebOrigin,
+      identity: identityService,
+      register: async (input) => {
+        const displayName = typeof input.displayName === 'string' ? input.displayName.trim() : '';
+        const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+        if (!displayName || !email) throw new Error('Invalid registration input');
+        const requestRef = typeof input.requestRef === 'string' ? input.requestRef : randomUUID();
+        const fingerprint = createHash('sha256')
+          .update(JSON.stringify({ displayName, email }))
+          .digest('hex');
+        return postgresOnboarding.application.bootstrap({
+          requestRef,
+          fingerprint,
+          kind: 'SELF_SIGNUP',
+          intentRef: email,
+          displayName
+        });
+      },
+      activate: async (input) => {
+        const proof = typeof input.proof === 'string' ? input.proof : '';
+        const password = typeof input.password === 'string' ? input.password : '';
+        if (!proof || !password) throw new Error('Invalid activation input');
+        const ok = await identityService.activateOwner(
+          proof,
+          password,
+          'SELF_SIGNUP',
+          'onboarding'
+        );
+        if (!ok) throw new Error('Invalid activation proof');
+      },
+      listPlans: async () => getSyntheticSaasCatalog(),
+      selectPlan: async (accessToken, input) => {
+        const planVersionId = typeof input.planVersionId === 'string' ? input.planVersionId : '';
+        if (!planVersionId) throw new Error('Invalid plan selection');
+        const requestRef = typeof input.requestRef === 'string' ? input.requestRef : randomUUID();
+        const fingerprint = createHash('sha256')
+          .update(JSON.stringify({ planVersionId }))
+          .digest('hex');
+        return postgresOnboarding.application.select({
+          requestRef,
+          fingerprint,
+          planVersionId,
+          sessionRef: identityService.digest('WORKFORCE', 'access', accessToken)
+        });
+      }
+    };
+  }
+
+  let dispatchHandle: ReturnType<OwnerMailDispatcher['start']> | undefined;
+  let sweep: NodeJS.Timeout | undefined;
+  let sweepWork: Promise<void> | undefined;
   await bootstrapGymServer({
     port,
     host,
@@ -48,24 +199,34 @@ async function main(): Promise<void> {
       DEFAULT_TIMING_CONFIG.shutdownDrainTimeoutMs
     ),
     allowedOrigin: origins.gymWebOrigin,
-    identity:maintenance?undefined:identity,
+    identity: maintenance ? undefined : identity,
+    onboarding: maintenance ? undefined : onboarding,
     syntheticCatalogEnabled: !maintenance && syntheticCatalog === 'true',
     probePort: {
       isDatabaseReady: async () => !maintenance && checkDatabaseReadiness(pool, 'app_runtime'),
-      isSchemaCompatible: async () => !maintenance && (await pingSchemaVersion(db)) === 1 && (!settings||await schemaReady())
+      isSchemaCompatible: async () =>
+        !maintenance && (await pingSchemaVersion(db)) === 1 && (!settings || (await schemaReady()))
     },
     closeResources: async () => {
-      if(sweep)clearInterval(sweep);
+      if (sweep) clearInterval(sweep);
       await sweepWork;
       await dispatchHandle?.stop();
       await pool.end();
     }
   });
-  if(authStore&&!maintenance){sweep=setInterval(()=>{
-    if(sweepWork)return;
-    sweepWork=authStore.maintenance('GYM').catch(()=>console.error('identity_maintenance_failed')).finally(()=>{sweepWork=undefined});
-  },60_000);sweep.unref()}
-  if(delivery&&!maintenance)dispatchHandle=delivery.start();
+  if (authStore && !maintenance) {
+    sweep = setInterval(() => {
+      if (sweepWork) return;
+      sweepWork = authStore
+        .maintenance('GYM')
+        .catch(() => console.error('identity_maintenance_failed'))
+        .finally(() => {
+          sweepWork = undefined;
+        });
+    }, 60_000);
+    sweep.unref();
+  }
+  if (delivery && !maintenance) dispatchHandle = delivery.start();
 }
 
 main().catch((err: unknown) => {

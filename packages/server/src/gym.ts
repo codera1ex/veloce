@@ -11,11 +11,12 @@ import {
 } from './health.js';
 import { createStructuredLogger, resolveCorrelationId } from './logger.js';
 import { attachGracefulShutdown } from './lifecycle.js';
-import {createIdentityRouter,type IdentityHttpOptions} from './identity-http.js';
+import { createIdentityRouter, type IdentityHttpOptions } from './identity-http.js';
+import { createOnboardingRouter, type OnboardingHttpOptions } from './onboarding-http.js';
 import { SyntheticSaasCatalogController } from './saas-catalog.js';
-export {IdentityService} from './identity-auth.js';
-export {readIdentityConfig} from './identity-config.js';
-export {createRecoveryHttpPort} from './identity-recovery-service.js';
+export { IdentityService } from './identity-auth.js';
+export { readIdentityConfig } from './identity-config.js';
+export { createRecoveryHttpPort } from './identity-recovery-service.js';
 
 export { HealthController, ReadinessControllerState, HEALTH_PROBE_PORT, READINESS_STATE };
 export type { HealthProbePort };
@@ -29,6 +30,7 @@ export interface GymBootstrapConfig {
   probePort: HealthProbePort;
   closeResources: () => Promise<void>;
   identity?: IdentityHttpOptions;
+  onboarding?: OnboardingHttpOptions;
   syntheticCatalogEnabled?: boolean;
 }
 
@@ -41,7 +43,9 @@ export class GymFoundationModule {
   ): DynamicModule {
     return {
       module: GymFoundationModule,
-      controllers: syntheticCatalogEnabled ? [HealthController, SyntheticSaasCatalogController] : [HealthController],
+      controllers: syntheticCatalogEnabled
+        ? [HealthController, SyntheticSaasCatalogController]
+        : [HealthController],
       providers: [
         { provide: HEALTH_PROBE_PORT, useValue: probePort },
         { provide: READINESS_STATE, useValue: readinessState }
@@ -64,7 +68,11 @@ export async function bootstrapGymServer(config: GymBootstrapConfig): Promise<Ru
   const readinessState = new ReadinessControllerState();
 
   const app = await NestFactory.create(
-    GymFoundationModule.register(config.probePort, readinessState, config.syntheticCatalogEnabled === true),
+    GymFoundationModule.register(
+      config.probePort,
+      readinessState,
+      config.syntheticCatalogEnabled === true
+    ),
     { logger: false }
   );
   if ((config.drainTimeoutMs ?? 30000) >= 45000) throw new Error('Invalid drain duration');
@@ -84,7 +92,8 @@ export async function bootstrapGymServer(config: GymBootstrapConfig): Promise<Ru
     });
   }
 
-  if(config.identity)app.use(createIdentityRouter('gym',config.identity));
+  if (config.identity) app.use(createIdentityRouter('gym', config.identity));
+  if (config.onboarding) app.use(createOnboardingRouter(config.onboarding));
   readinessState.markConfigValid();
   await app.listen(config.port, config.host ?? '127.0.0.1');
   logger.info({ port: config.port, host: config.host ?? '127.0.0.1' }, 'api_listening');
@@ -100,8 +109,20 @@ export async function bootstrapGymServer(config: GymBootstrapConfig): Promise<Ru
   return { app, readinessState, shutdown };
 }
 
-export {readAssistanceAdapter,readMailboxDelivery} from './identity-adapters.js';
-export {OnboardingApplication} from './onboarding.js';
-export type {BootstrapIntent,BootstrapTransaction,SelectionIntent,SelectionTransaction,OnboardingTransactions} from './onboarding.js';
-export {assertPhase3RuntimeDisabled} from './phase3-runtime-config.js';
-export { privateGym, readPrivateGymMode } from './private-gym.js';
+export { readAssistanceAdapter, readMailboxDelivery } from './identity-adapters.js';
+export { OnboardingApplication } from './onboarding.js';
+export { createPostgresOnboarding } from './onboarding-postgres.js';
+export type {
+  BootstrapIntent,
+  BootstrapTransaction,
+  SelectionIntent,
+  SelectionTransaction,
+  OnboardingTransactions
+} from './onboarding.js';
+export {
+  assertPhase3RuntimeDisabled,
+  readPhase3OnboardingConfig
+} from './phase3-runtime-config.js';
+export { privateGym, readPrivateGymMode, readLiveGymOperationsConfig } from './private-gym.js';
+export { createOnboardingRouter, type OnboardingHttpOptions } from './onboarding-http.js';
+export { getSyntheticSaasCatalog } from '@gym-erp/contracts';

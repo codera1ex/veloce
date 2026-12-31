@@ -11,9 +11,10 @@ import {
 } from './health.js';
 import { createStructuredLogger, resolveCorrelationId } from './logger.js';
 import { attachGracefulShutdown } from './lifecycle.js';
-import {createIdentityRouter,type IdentityHttpOptions} from './identity-http.js';
-export {IdentityService} from './identity-auth.js';
-export {readIdentityConfig} from './identity-config.js';
+import { createIdentityRouter, type IdentityHttpOptions } from './identity-http.js';
+import { createPlatformRouter, type PlatformHttpOptions } from './platform-http.js';
+export { IdentityService } from './identity-auth.js';
+export { readIdentityConfig } from './identity-config.js';
 
 export { HealthController, ReadinessControllerState, HEALTH_PROBE_PORT, READINESS_STATE };
 export type { HealthProbePort };
@@ -27,6 +28,7 @@ export interface PlatformBootstrapConfig {
   probePort: HealthProbePort;
   closeResources: () => Promise<void>;
   identity?: IdentityHttpOptions;
+  platform?: PlatformHttpOptions;
 }
 
 @Module({})
@@ -82,7 +84,8 @@ export async function bootstrapPlatformServer(
     });
   }
 
-  if(config.identity)app.use(createIdentityRouter('platform',config.identity));
+  if (config.identity) app.use(createIdentityRouter('platform', config.identity));
+  if (config.platform) app.use(createPlatformRouter(config.platform));
   readinessState.markConfigValid();
   await app.listen(config.port, config.host ?? '127.0.0.1');
   logger.info({ port: config.port, host: config.host ?? '127.0.0.1' }, 'admin_api_listening');
@@ -98,26 +101,46 @@ export async function bootstrapPlatformServer(
   return { app, readinessState, shutdown };
 }
 
-export {PlatformEnrollmentService} from './platform-enrollment.js';
-export type {IndependentPlatformProofPort} from './platform-enrollment.js';
+export { PlatformEnrollmentService } from './platform-enrollment.js';
+export type { IndependentPlatformProofPort } from './platform-enrollment.js';
 
-export {readPlatformCustodyAdapter} from './identity-adapters.js';
-export {assertPhase3RuntimeDisabled} from './phase3-runtime-config.js';
-export {SaasDraftEditor} from './saas-draft-editor.js';
-export type {DraftEditTransactions} from './saas-draft-editor.js';
-export {PlatformSubscriptions} from './platform-subscriptions.js';
-export type {PlatformTransaction,PlatformTransactions} from './platform-subscriptions.js';
-export {assertPhase4RuntimeDisabled} from './phase4-runtime-config.js';
-export {PlatformLifecycle} from './platform-lifecycle.js';
-export type {PlatformRestrictionIntent,PlatformLifecyclePort,PlatformLifecycleTransaction} from './platform-lifecycle.js';
-export {PlatformDeletionReview} from './platform-deletion-review.js';
-export type {DeletionReviewIntent,DeletionReviewPort,DeletionReviewTransaction} from './platform-deletion-review.js';
-export {PlatformFinancialReview} from './platform-financial-review.js';
-export type {FinancialReviewPort,FinancialReviewTransaction,FinancialReviewDecision} from './platform-financial-review.js';
-export {PlatformAdminProduct} from './platform-admin-product.js';
-export type {GymSnapshot,GymListItem,AdminProductPort,AdminProductTransaction,MetadataIntent,MetadataRevision} from './platform-admin-product.js';
-export {PlatformLifecycleService} from './platform-lifecycle-service.js';
-export {PlatformPlans} from './platform-plans.js';
-export {PlatformBilling,type BillingPort} from './platform-subscriptions.js';
-export {deriveSelectedBilling} from './platform-subscriptions.js';
-export {PlatformAdminReads,type AdminReadPort} from './platform-admin-product.js';
+export { readPlatformCustodyAdapter } from './identity-adapters.js';
+export { assertPhase3RuntimeDisabled } from './phase3-runtime-config.js';
+export { SaasDraftEditor } from './saas-draft-editor.js';
+export type { DraftEditTransactions } from './saas-draft-editor.js';
+export { PlatformSubscriptions } from './platform-subscriptions.js';
+export type { PlatformTransaction, PlatformTransactions } from './platform-subscriptions.js';
+export { assertPhase4RuntimeDisabled, readPhase4PlatformConfig } from './phase4-runtime-config.js';
+export { createPlatformRouter, type PlatformHttpOptions } from './platform-http.js';
+export { PlatformLifecycle } from './platform-lifecycle.js';
+export type {
+  PlatformRestrictionIntent,
+  PlatformLifecyclePort,
+  PlatformLifecycleTransaction
+} from './platform-lifecycle.js';
+export { PlatformDeletionReview } from './platform-deletion-review.js';
+export type {
+  DeletionReviewIntent,
+  DeletionReviewPort,
+  DeletionReviewTransaction
+} from './platform-deletion-review.js';
+export { PlatformFinancialReview } from './platform-financial-review.js';
+export type {
+  FinancialReviewPort,
+  FinancialReviewTransaction,
+  FinancialReviewDecision
+} from './platform-financial-review.js';
+export { PlatformAdminProduct } from './platform-admin-product.js';
+export type {
+  GymSnapshot,
+  GymListItem,
+  AdminProductPort,
+  AdminProductTransaction,
+  MetadataIntent,
+  MetadataRevision
+} from './platform-admin-product.js';
+export { PlatformLifecycleService } from './platform-lifecycle-service.js';
+export { PlatformPlans } from './platform-plans.js';
+export { PlatformBilling, type BillingPort } from './platform-subscriptions.js';
+export { deriveSelectedBilling } from './platform-subscriptions.js';
+export { PlatformAdminReads, type AdminReadPort } from './platform-admin-product.js';
