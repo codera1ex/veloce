@@ -13,9 +13,9 @@ async function send(path:string,payload:Record<string,string>){
 type Stage='begin'|'enroll'|'reset'|'codes'|'done';
 type Action='BOOTSTRAP'|'REENROLLMENT'|'RECOVERY_CODE'|'EMERGENCY_RECOVERY';
 export default function PlatformRecovery(){
- const [stage,setStage]=useState<Stage>('begin'),[action,setAction]=useState<Action>('BOOTSTRAP'),[secure,setSecure]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[challenge,setChallenge]=useState(''),[seed,setSeed]=useState(''),[codes,setCodes]=useState<string[]>([]);
+ const [stage,setStage]=useState<Stage>('begin'),[action,setAction]=useState<Action>('BOOTSTRAP'),[secure,setSecure]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[challenge,setChallenge]=useState(''),[seed,setSeed]=useState(''),[codes,setCodes]=useState<string[]>([]),[showPassword,setShowPassword]=useState(false);
  const generation=useRef(0);
- useEffect(()=>{setSecure(location.protocol==='https:');const reset=()=>{document.querySelectorAll<HTMLFormElement>('main form').forEach(form=>form.reset());generation.current++;setChallenge('');setSeed('');setCodes([]);setStage('begin');setError('');setBusy(false)};const visibility=()=>{if(document.visibilityState==='hidden')reset()};addEventListener('pagehide',reset);document.addEventListener('visibilitychange',visibility);return()=>{removeEventListener('pagehide',reset);document.removeEventListener('visibilitychange',visibility)}},[]);
+ useEffect(()=>{setSecure(location.protocol==='https:');const reset=()=>{document.querySelectorAll<HTMLFormElement>('main form').forEach(form=>form.reset());generation.current++;setChallenge('');setSeed('');setCodes([]);setShowPassword(false);setStage('begin');setError('');setBusy(false)};const visibility=()=>{if(document.visibilityState==='hidden')reset()};addEventListener('pagehide',reset);document.addEventListener('visibilitychange',visibility);return()=>{removeEventListener('pagehide',reset);document.removeEventListener('visibilitychange',visibility)}},[]);
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!secure||busy)return;setBusy(true);setError('');
   const id=++generation.current,form=e.currentTarget,data=new FormData(form),v=(k:string)=>String(data.get(k)??'');
@@ -43,10 +43,15 @@ export default function PlatformRecovery(){
   <p className={ui.reducedNote}>Motion reduced by your device preference.</p><p className="mt-4 text-slate-300">Independent custody approval is required. Recovery never signs you in automatically.</p>{!secure&&<p role="status" className="mt-4">Secure HTTPS required.</p>}
  {stage==='codes'?<section aria-label="Recovery codes" className="mt-6"><h2 className="font-semibold">Store these recovery codes privately. Shown once.</h2><ul className="mt-3 font-mono break-all">{codes.map(c=><li key={c}>{c}</li>)}</ul><button type="button" onClick={()=>{setCodes([]);setStage('done')}} className="mt-5 rounded bg-cyan-300 p-3 text-slate-950">I have stored my codes</button></section>:
  stage==='done'?<p role="status" className="mt-6">Proof completed. Complete independent re-enrollment when required, then return to sign-in.</p>:
- <form key={stage} onSubmit={submit} className="mt-6"><fieldset className="space-y-4" disabled={!secure||busy}>
+ <form onSubmit={submit} className="mt-6"><fieldset className="space-y-4" disabled={!secure||busy}>
+ <div key={stage} className={ui.stepFields}>
  {stage==='begin'&&<><label className="block">Action<select className={inputClass+' bg-slate-900'} value={action} onChange={e=>setAction(e.target.value as Action)}><option value="BOOTSTRAP">Initial enrollment</option><option value="REENROLLMENT">Re-enrollment</option><option value="RECOVERY_CODE">Recovery with a code</option><option value="EMERGENCY_RECOVERY">Emergency recovery</option></select></label><label className="block">Independent proof<input className={inputClass+' bg-slate-900'} name="proof" type="password" autoComplete="off" required/></label>{action==='RECOVERY_CODE'&&<label className="block">Recovery code<input className={inputClass+' bg-slate-900'} name="code" type="password" autoComplete="off" required/></label>}</>}
  {stage==='enroll'&&<><p>Enter this setup key in your authenticator:</p><p className="break-all font-mono">{seed}</p><label className="block">Authenticator code<input className={inputClass+' bg-slate-900'} name="factor" type="password" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/></label></>}
- {stage==='reset'&&<label className="block">New password<input className={inputClass+' bg-slate-900'} name="newPassword" type="password" autoComplete="new-password" minLength={15} required/></label>}
- <button className="rounded bg-cyan-300 px-4 py-3 text-slate-950 font-semibold disabled:opacity-60" type="submit">{busy?'Verifying…':'Continue'}</button></fieldset></form>}
- {error&&<p role="alert" className="mt-4 text-amber-200">{error}</p>}<a href="/login" className="mt-8 block text-cyan-300 underline">Return to sign-in</a></div></main>;
+ {stage==='reset'&&<label className="block">New password<span className={ui.passwordWrap}><input className={inputClass+' bg-slate-900'} name="newPassword" type={showPassword?'text':'password'} autoComplete="new-password" minLength={15} required/><button type="button" className={ui.pwToggle} aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></span></label>}
+ </div>
+ <button className="rounded bg-cyan-300 px-4 py-3 text-slate-950 font-semibold disabled:opacity-60" aria-busy={busy} type="submit">{busy?'Verifying…':'Continue'}</button></fieldset></form>}
+ {error&&<p role="alert" className="mt-4 text-amber-200">{error}</p>}
+ <nav aria-label="Account links" className={ui.linkRow}>
+  <a href="/login" className={ui.navLinkMuted}>Return to sign-in</a>
+ </nav></div></main>;
 }

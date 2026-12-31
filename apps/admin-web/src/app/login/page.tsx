@@ -22,6 +22,7 @@ export default function AdminLoginPage() {
   const [secure, setSecure] = useState(false);
   const [challenge, setChallenge] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [motionPaused, setMotionPaused] = useState(false);
   const { unavailable, website, signedIn, checking, revalidate, logout } = useAuthSession();
   const [message, setMessage] = useState('');
@@ -31,8 +32,10 @@ export default function AdminLoginPage() {
   const factorInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     setSecure(window.location.protocol === 'https:');
-    const reset = () =>
+    const reset = () => {
       document.querySelectorAll<HTMLFormElement>('main form').forEach((form) => form.reset());
+      setShowPassword(false);
+    };
     const visibility = () => {
       if (document.visibilityState === 'hidden') reset();
     };
@@ -569,6 +572,10 @@ export default function AdminLoginPage() {
       )}
       {!signedIn && (
         <aside className={ui.visual} aria-label="Portal artwork and animation">
+          <div className={ui.visualAura} aria-hidden="true">
+            <i className={ui.auraOne} />
+            <i className={ui.auraTwo} />
+          </div>
           <div className={ui.mast} aria-hidden="true">
             <i />
             EXGYM <b>/</b> CONTROL
@@ -612,7 +619,7 @@ export default function AdminLoginPage() {
         {unavailable && !message && (
           <div role="alert">
             Your session could not be checked.{' '}
-            <button type="button" className="underline" onClick={() => void revalidate()}>
+            <button type="button" className={ui.inlineAction} onClick={() => void revalidate()}>
               Retry session check
             </button>
           </div>
@@ -644,46 +651,59 @@ export default function AdminLoginPage() {
           )
         ) : (
           <form className="mt-8 space-y-5" onSubmit={submit}>
-            <fieldset disabled={!secure || busy || checking} className="space-y-5">
-              {challenge === null ? (
-                <>
+            <fieldset disabled={!secure || busy || checking} className={ui.formFields}>
+              <div key={challenge === null ? 'creds' : 'mfa'} className={ui.stepFields}>
+                {challenge === null ? (
+                  <>
+                    <label className="block font-medium">
+                      Email
+                      <input
+                        required
+                        name="email"
+                        type="email"
+                        autoComplete="username"
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="block font-medium">
+                      Password
+                      <div className={ui.passwordWrap}>
+                        <input
+                          required
+                          name="password"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          className={inputClass}
+                        />
+                        <button
+                          type="button"
+                          className={ui.pwToggle}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          aria-pressed={showPassword}
+                          onClick={() => setShowPassword((prev) => !prev)}
+                        >
+                          {showPassword ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
+                    </label>
+                  </>
+                ) : (
                   <label className="block font-medium">
-                    Email
+                    Authenticator code
                     <input
-                      required
-                      name="email"
-                      type="email"
-                      autoComplete="username"
-                      className={inputClass}
-                    />
-                  </label>
-                  <label className="block font-medium">
-                    Password
-                    <input
-                      required
-                      name="password"
                       type="password"
-                      autoComplete="current-password"
+                      ref={factorInput}
+                      required
+                      name="factor"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
                       className={inputClass}
                     />
                   </label>
-                </>
-              ) : (
-                <label className="block font-medium">
-                  Authenticator code
-                  <input
-                    type="password"
-                    ref={factorInput}
-                    required
-                    name="factor"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    className={inputClass}
-                  />
-                </label>
-              )}
+                )}
+              </div>
               <button className={buttonClass} aria-busy={busy} type="submit">
                 {busy
                   ? 'Verifying…'
@@ -700,7 +720,7 @@ export default function AdminLoginPage() {
                   setChallenge(null);
                   setMessage('');
                 }}
-                className="text-cyan-300 underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                className={ui.inlineAction}
               >
                 Start again
               </button>
@@ -729,20 +749,19 @@ export default function AdminLoginPage() {
             Sign out / switch account
           </button>
         )}
-        <a href="/recover" className="mt-8 block text-cyan-300 underline">
-          Enrollment and recovery
-        </a>
         {message && (
           <p role="alert" className="mt-5 rounded-md border border-amber-300 p-3 text-amber-200">
             {message}
           </p>
         )}
-        <a
-          href="/"
-          className="mt-8 inline-block text-slate-300 underline focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          Return to portal
-        </a>
+        <div className={ui.linkRow}>
+          <a href="/recover" className={ui.navLink}>
+            Enrollment and recovery
+          </a>
+          <a href="/" className={ui.navLinkMuted}>
+            Return to portal
+          </a>
+        </div>
       </div>
     </main>
   );
