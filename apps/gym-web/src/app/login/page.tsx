@@ -1,10 +1,10 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import {PrivateEntry} from '../register/registration';
 import {PrivatePlan} from './private-plan';
 import ui from './portal-login.module.css';
 
-import {Dashboard} from './dashboard';
 import {useAuthSession} from './use-auth-session';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
@@ -12,6 +12,7 @@ const inputClass = 'mt-2 w-full rounded-md border border-slate-500 bg-white px-3
 const buttonClass = 'w-full rounded-md bg-blue-800 px-4 py-3 font-semibold text-white disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-800';
 
 export default function GymLoginPage() {
+  const router = useRouter();
   const [secure,setSecure]=useState(false);
   const [realm,setRealm]=useState<'owner'|'staff'>('owner');
   const [showPassword,setShowPassword]=useState(false);
@@ -34,6 +35,7 @@ export default function GymLoginPage() {
   // Only retain a generic notice, never draft values, identity or proof.
   useEffect(()=>{
     if(!signedIn||!operations)return;
+    router.replace(nextPath ?? '/dashboard');
     const note=()=>setWorkspaceCleared(true);
     const visibility=()=>{if(document.visibilityState==='hidden')note();};
     window.addEventListener('focus',note);
@@ -41,7 +43,7 @@ export default function GymLoginPage() {
     window.addEventListener('pageshow',note);
     document.addEventListener('visibilitychange',visibility);
     return()=>{window.removeEventListener('focus',note);window.removeEventListener('pagehide',note);window.removeEventListener('pageshow',note);document.removeEventListener('visibilitychange',visibility);};
-  },[signedIn,operations]);
+  },[signedIn,operations,nextPath,router]);
 
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
@@ -95,7 +97,7 @@ export default function GymLoginPage() {
     {signedIn&&operations&&<p className={ui.edgeStatus}>For your privacy, leaving or returning to this workspace may clear unsaved form fields. Submit work before switching away.</p>}
     {signedIn&&operations&&workspaceCleared&&<p role="status" className={ui.edgeStatus}>Any unsaved workspace fields were cleared for privacy. Review saved records before repeating work.</p>}
     {signedIn&&operations&&nextPath&&<a href={nextPath} className={`${ui.primaryAction} mt-4`}>Continue to Gym ERP</a>}
-    {signedIn ? operations?<>{website&&<PrivatePlan/>}<Dashboard/></>:<p role="status" className={ui.edgeStatus}>Identity verified. Gym operations are not available in this phase.</p> :
+    {signedIn ? operations?<>{website&&<PrivatePlan/>}<p role="status" className={ui.edgeStatus}>Redirecting to your Gym ERP dashboard…</p><a href={nextPath ?? '/dashboard'} className={`${ui.primaryAction} mt-4`}>Open Gym ERP</a></>:<p role="status" className={ui.edgeStatus}>Identity verified. Gym operations are not available in this phase.</p> :
       <>
         <fieldset disabled={busy} className={`mt-7 space-y-2.5 ${ui.stagger3}`}>
           <legend className="font-semibold">Account type</legend>

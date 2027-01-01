@@ -1,13 +1,18 @@
-import type { Metadata } from 'next';
-import { ErpDashboard } from './erp-dashboard';
+'use client';
 
-export const dynamic = 'force-dynamic';
-export const metadata: Metadata = {
-  title: 'ExGYM — Gym Owner & Staff Dashboard',
-  description: 'Manage gym members, plans, renewals, and payments.',
-  robots: { index: false, follow: false }
-};
+import { useDashboard } from './dashboard-context';
+import { OverviewSection } from './overview-section';
 
-export default function DashboardPage() {
-  return <ErpDashboard />;
+export default function DashboardOverviewPage() {
+  const { view, report, loading } = useDashboard();
+
+  if (!view) {
+    return (
+      <div className="dash-card rounded-2xl p-8 text-center text-sm text-[var(--dash-text-muted)]">
+        {loading ? 'Loading gym overview...' : 'No workspace data loaded yet.'}
+      </div>
+    );
+  }
+
+  return <OverviewSection view={view} report={report} />;
 }

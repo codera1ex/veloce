@@ -125,7 +125,7 @@ export function validateSourceFile(
   for (const spec of specifiers) {
     if (!spec.startsWith('.') && !spec.startsWith('@gym-erp/') &&
         (spec.startsWith('#') || path.isAbsolute(spec) || spec.startsWith('@/') ||
-          (client && !/^(?:react|react-dom|next|zod|@tailwindcss\/postcss)(?:\/|$)/.test(spec)))) {
+          (client && !/^(?:react|react-dom|next|zod|@tailwindcss\/postcss|lucide-react|recharts|framer-motion)(?:\/|$)/.test(spec)))) {
       violations.push({unit:unit.name,file:filePath,specifier:spec,reason:'Unknown alias or server-only dependency'});
       continue;
     }
