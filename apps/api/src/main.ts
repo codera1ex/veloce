@@ -126,8 +126,18 @@ async function main(): Promise<void> {
       : undefined;
 
   let onboarding: OnboardingHttpOptions | undefined;
+  let onboardingPool: ReturnType<typeof createBoundedPool> | undefined;
   if (onboardingConfig.enabled && settings && identityService) {
-    const onboardingPersistence = createOnboardingPersistence(pool);
+    const onboardingSvcPassword = process.env.APP_ONBOARDING_SVC_PASSWORD;
+    if (!onboardingSvcPassword) {
+      throw new Error('APP_ONBOARDING_SVC_PASSWORD is required when PHASE3_ONBOARDING_ENABLED is true');
+    }
+    const onboardingUri = new URL(databaseUrl);
+    onboardingUri.username = 'app_onboarding_svc';
+    onboardingUri.password = onboardingSvcPassword;
+    onboardingPool = createBoundedPool({ connectionString: onboardingUri.toString(), max: 5 });
+    const onboardingPersistence = createOnboardingPersistence(onboardingPool);
+    const pendingDeliveries = new Map<string, string>();
     const postgresOnboarding = createPostgresOnboarding(
       {
         consumeInitialActivation: (input) => onboardingPersistence.consumeInitialActivation(input),
@@ -136,7 +146,25 @@ async function main(): Promise<void> {
         bootstrap: (fn, issue) => onboardingPersistence.bootstrap(fn, issue)
       },
       identityService,
-      async (_intentRef, _token) => undefined
+      async (intentRef, token) => {
+        const recipient = pendingDeliveries.get(intentRef);
+        if (!recipient) throw new Error('Activation recipient missing');
+        if (mailbox) {
+          await mailbox.deliverReset(recipient, token, intentRef);
+          return;
+        }
+        if (process.env.NODE_ENV !== 'production') {
+          console.info(
+            JSON.stringify({
+              event: 'onboarding_activation_dev_link',
+              intentRef,
+              activationUrl: `${origins.gymWebOrigin}/register?activate=${encodeURIComponent(token)}`
+            })
+          );
+          return;
+        }
+        throw new Error('Mailbox delivery unavailable');
+      }
     );
 
     onboarding = {
@@ -145,29 +173,31 @@ async function main(): Promise<void> {
       register: async (input) => {
         const displayName = typeof input.displayName === 'string' ? input.displayName.trim() : '';
         const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
-        if (!displayName || !email) throw new Error('Invalid registration input');
+        if (!displayName || !email || !email.includes('@')) throw new Error('Invalid registration input');
         const requestRef = typeof input.requestRef === 'string' ? input.requestRef : randomUUID();
+        const intentRef = requestRef;
         const fingerprint = createHash('sha256')
           .update(JSON.stringify({ displayName, email }))
           .digest('hex');
-        return postgresOnboarding.application.bootstrap({
-          requestRef,
-          fingerprint,
-          kind: 'SELF_SIGNUP',
-          intentRef: email,
-          displayName
-        });
+        pendingDeliveries.set(intentRef, email);
+        try {
+          return await postgresOnboarding.application.bootstrap({
+            requestRef,
+            fingerprint,
+            kind: 'SELF_SIGNUP',
+            intentRef,
+            displayName,
+            ownerEmail: email
+          });
+        } finally {
+          pendingDeliveries.delete(intentRef);
+        }
       },
       activate: async (input) => {
         const proof = typeof input.proof === 'string' ? input.proof : '';
         const password = typeof input.password === 'string' ? input.password : '';
         if (!proof || !password) throw new Error('Invalid activation input');
-        const ok = await identityService.activateOwner(
-          proof,
-          password,
-          'SELF_SIGNUP',
-          'onboarding'
-        );
+        const ok = await postgresOnboarding.complete(proof, password);
         if (!ok) throw new Error('Invalid activation proof');
       },
       listPlans: async () => getSyntheticSaasCatalog(),
@@ -211,6 +241,7 @@ async function main(): Promise<void> {
       if (sweep) clearInterval(sweep);
       await sweepWork;
       await dispatchHandle?.stop();
+      await onboardingPool?.end();
       await pool.end();
     }
   });

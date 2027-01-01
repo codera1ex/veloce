@@ -19,13 +19,19 @@ export type OnboardingBootstrapIntent = Readonly<{
   kind: 'SELF_SIGNUP' | 'ADMIN_INVITE';
   intentRef: string;
   displayName: string;
+  ownerEmail?: string;
 }>;
 export type OnboardingBootstrapReceipt = Readonly<{ requestRef: string; fingerprint: string }>;
 
 export interface OnboardingBootstrapDelegates {
   authorizeBootstrap(client: PoolClient, intent: OnboardingBootstrapIntent): Promise<void>;
   createTenantAndAliases(client: PoolClient, intent: OnboardingBootstrapIntent): Promise<string>;
-  createPendingOwner(client: PoolClient, tenantId: string, intentRef: string): Promise<string>;
+  createPendingOwner(
+    client: PoolClient,
+    tenantId: string,
+    intentRef: string,
+    ownerEmail?: string
+  ): Promise<string>;
   stageActivation(
     client: PoolClient,
     tenantId: string,
@@ -43,7 +49,7 @@ export interface OnboardingBootstrapTx {
   readReceipt(ref: string): Promise<OnboardingBootstrapReceipt | null>;
   createTenantAndAliases(intent: OnboardingBootstrapIntent): Promise<string>;
   createProfile(tenantId: string, displayName: string): Promise<void>;
-  createPendingOwner(tenantId: string, intentRef: string): Promise<string>;
+  createPendingOwner(tenantId: string, intentRef: string, ownerEmail?: string): Promise<string>;
   stageActivation(tenantId: string, ownerId: string, intentRef: string): Promise<void>;
   saveReceipt(
     input: OnboardingBootstrapIntent & { tenantId: string; ownerId: string }
@@ -103,7 +109,8 @@ export function createOnboardingPostgresTransactions(
             }
             await rows.createProfile({ tenantId, displayName, phone: contact?.phone ?? null, address: contact?.address ?? null });
           },
-          createPendingOwner: (t, ref) => delegates.createPendingOwner(client, t, ref),
+          createPendingOwner: (t, ref, ownerEmail) =>
+            delegates.createPendingOwner(client, t, ref, ownerEmail),
           stageActivation: (t, o, ref) => delegates.stageActivation(client, t, o, ref),
           async saveReceipt(i) {
             if (bound !== i.tenantId) {
@@ -214,13 +221,31 @@ export function createOnboardingPersistence(pool: Pool, contact?: Readonly<{phon
           await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
             i.requestRef
           ]);
-          const result = await client.query(
+          const result = await client.query<{
+            tenant_id: string;
+            owner_id: string;
+            kind: string;
+            fingerprint: string;
+          }>(
             'SELECT tenant_id,owner_id,kind,fingerprint FROM public.wf01_intents WHERE intent_ref=$1 AND request_ref=$2 AND kind=$3 AND display_name=$4',
             [i.intentRef, i.requestRef, i.kind, i.displayName]
           );
-          const row = result.rows[0];
+          let row = result.rows[0];
+          if (!row && i.kind === 'SELF_SIGNUP' && i.ownerEmail) {
+            const staged = await client.query<{
+              tenant_id: string;
+              owner_id: string;
+              kind: string;
+              fingerprint: string;
+            }>(
+              'SELECT tenant_id,owner_id,kind,fingerprint FROM wf01.stage_self_signup_intent($1,$2,$3,$4)',
+              [i.intentRef, i.requestRef, i.fingerprint, i.displayName]
+            );
+            row = staged.rows[0];
+          }
           if (!row) throw Error('Unauthorized onboarding intent');
-          if (row.fingerprint !== i.fingerprint) throw Error('Request conflict');
+          if (row.fingerprint !== i.fingerprint || row.kind !== i.kind)
+            throw Error('Request conflict');
           intent = row;
           await bindTenant(client, intent.tenant_id);
         },
@@ -242,13 +267,21 @@ export function createOnboardingPersistence(pool: Pool, contact?: Readonly<{phon
           );
           return id;
         },
-        async createPendingOwner(client, id) {
-          await client.query(
-            `
-            INSERT INTO public.gym_users(id,tenant_id,role,normalized_email,status,password_hash,credential_version,permission_version,onboarding_kind)
-            VALUES($1,$2,'OWNER',$3,'PENDING_SETUP','!pending',1,1,$4)`,
-            [intent.owner_id, id, intent.owner_id + '@example.invalid', intent.kind]
-          );
+        async createPendingOwner(client, id, _intentRef, ownerEmail) {
+          if (ownerEmail) {
+            await client.query('SELECT wf01.create_self_signup_owner($1,$2,$3)', [
+              intent.owner_id,
+              id,
+              ownerEmail
+            ]);
+          } else {
+            await client.query(
+              `
+              INSERT INTO public.gym_users(id,tenant_id,role,normalized_email,status,password_hash,credential_version,permission_version,onboarding_kind)
+              VALUES($1,$2,'OWNER',$3,'PENDING_SETUP','!pending',1,1,$4)`,
+              [intent.owner_id, id, intent.owner_id + '@example.invalid', intent.kind]
+            );
+          }
           return intent.owner_id;
         },
         stageActivation(client, tenantId, ownerId, intentRef) {

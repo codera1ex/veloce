@@ -123,6 +123,7 @@ export default function GymLoginPage() {
     {unavailable&&!message&&<div role="alert" className={ui.edgeAlert}><p>Your session could not be checked. Retry the session check before signing in again.</p><button type="button" className={ui.inlineAction} onClick={()=>void revalidate()}>Retry session check</button></div>}
     {message&&<p role="alert" className={ui.edgeAlert}>{message}</p>}
     <nav aria-label="Account links" className={ui.linkRow}>
+      {!signedIn&&realm==='owner'&&<a href="/register" className={ui.navLink}>Create gym account</a>}
       <a href="/reset-password" className={ui.navLink}>Owner forgot password</a>
       <a href="/recover" className={ui.navLink}>Account setup and recovery</a>
       <a href="/" className={ui.navLinkMuted}>Return to portal</a>

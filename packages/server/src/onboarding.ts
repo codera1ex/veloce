@@ -1,7 +1,7 @@
 /** WF01/API-012 application orchestration. No controller, runtime provider or
  * authority is mounted. Only existing trusted purpose-limited implementations
  * may supply a single transaction across Tenancy, Identity, Plans and Audit. */
-export type BootstrapIntent=Readonly<{requestRef:string;fingerprint:string;kind:'SELF_SIGNUP'|'ADMIN_INVITE';intentRef:string;displayName:string}>;
+export type BootstrapIntent=Readonly<{requestRef:string;fingerprint:string;kind:'SELF_SIGNUP'|'ADMIN_INVITE';intentRef:string;displayName:string;ownerEmail?:string}>;
 export type BootstrapReceipt=Readonly<{requestRef:string;fingerprint:string}>;
 export interface BootstrapTransaction {
  /** Resolve trusted signup/invitation intent and authority within this tx. */
@@ -11,7 +11,7 @@ export interface BootstrapTransaction {
  createTenantAndAliases(intent:BootstrapIntent):Promise<string>;
  createProfile(tenantId:string,displayName:string):Promise<void>;
  /** Existing trusted Identity port alone creates a pending Owner. No password or proof returned. */
- createPendingOwner(tenantId:string,intentRef:string):Promise<string>;
+ createPendingOwner(tenantId:string,intentRef:string,ownerEmail?:string):Promise<string>;
  /** Stage durable delivery intent through trusted Identity; actual delivery only after commit. */
  stageActivation(tenantId:string,ownerId:string,intentRef:string):Promise<void>;
  saveReceipt(input:BootstrapIntent&{tenantId:string;ownerId:string}):Promise<void>;
@@ -41,14 +41,14 @@ export class OnboardingApplication {
   if(!this.ports)throw Error('Onboarding unavailable');
   // Snapshot primitive fields once, before any caller or transaction can yield.
   const intent:BootstrapIntent=Object.freeze({requestRef:input.requestRef,fingerprint:input.fingerprint,
-   kind:input.kind,intentRef:input.intentRef,displayName:input.displayName});
+   kind:input.kind,intentRef:input.intentRef,displayName:input.displayName,...(input.ownerEmail?{ownerEmail:input.ownerEmail}:{})});
   return this.ports.bootstrap(async tx=>{
    await tx.authorizeBootstrap(intent);
    const prior=await tx.readReceipt(intent.requestRef);
    if(prior){if(prior.fingerprint!==intent.fingerprint)throw Error('Request conflict');return {requestRef:intent.requestRef};}
    const tenantId=await tx.createTenantAndAliases(intent);
    await tx.createProfile(tenantId,intent.displayName);
-   const ownerId=await tx.createPendingOwner(tenantId,intent.intentRef);
+   const ownerId=await tx.createPendingOwner(tenantId,intent.intentRef,intent.ownerEmail);
    await tx.stageActivation(tenantId,ownerId,intent.intentRef);
    await tx.saveReceipt({...intent,tenantId,ownerId});
    await tx.appendAudit({tenantId,ownerId,event:intent.kind==='SELF_SIGNUP'?'EVT-004':'EVT-005',requestRef:intent.requestRef});

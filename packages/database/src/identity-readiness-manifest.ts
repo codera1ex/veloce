@@ -182,6 +182,8 @@ export const PHASE3_POLICIES: readonly PolicyInventoryEntry[] = [
   ["gym_profiles/wf01_gym_profiles_insert", "INSERT", ["app_onboarding_writer"]],
   ["gym_profiles/wf01_gym_profiles_select", "SELECT", ["app_onboarding_writer"]],
   ["gym_users/wf01_owner", "INSERT", ["app_onboarding_writer"]],
+  ["gym_users/wf01_self_signup_owner_insert", "INSERT", ["app_workforce_resolver"]],
+  ["gym_users/wf01_self_signup_owner_select", "SELECT", ["app_workforce_resolver"]],
   ["onboarding_receipts/wf01_onboarding_receipts_insert", "INSERT", ["app_onboarding_writer"]],
   ["onboarding_receipts/wf01_onboarding_receipts_select", "SELECT", ["app_onboarding_writer"]],
   ["tenant_audit_logs/wf01_event", "INSERT", ["app_onboarding_writer"]],
@@ -191,6 +193,8 @@ export const PHASE3_POLICIES: readonly PolicyInventoryEntry[] = [
   ["wf01_activations/wf01_delivery", "UPDATE", ["app_workforce_resolver"]],
   ["wf01_activations/wf01_stage", "INSERT", ["app_onboarding_writer"]],
   ["wf01_intents/wf01_intent", "SELECT", ["app_onboarding_writer"]],
+  ["wf01_intents/wf01_intent_self_signup_insert", "INSERT", ["app_workforce_resolver"]],
+  ["wf01_intents/wf01_intent_self_signup_select", "SELECT", ["app_workforce_resolver"]],
 ];
 
 export const PLAN_TABLES = ['saas_plans','saas_plan_versions','saas_plan_draft_edits'];

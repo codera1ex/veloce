@@ -43,7 +43,11 @@ export function createOnboardingRouter(opts: OnboardingHttpOptions): Router {
           return;
         }
         const message = err instanceof Error ? err.message : '';
-        if (message.includes('conflict') || message.includes('Conflict')) {
+        const pgCode =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code ?? '')
+            : '';
+        if (pgCode === '23505' || message.includes('conflict') || message.includes('Conflict')) {
           res.status(409).json({ code: 'CONFLICT' });
           return;
         }
