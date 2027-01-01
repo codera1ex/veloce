@@ -119,11 +119,11 @@ export function parseInrToPaise(raw: string): number {
 }
 
 export function formatInr(paise: string | null | undefined): string {
-  if (!paise) return '₹0.00';
+  if (paise === null || paise === undefined || paise === '') return '—';
   try {
     return formatInrFromPaise(parsePaiseString(paise));
   } catch {
-    return '₹0.00';
+    return '—';
   }
 }
 

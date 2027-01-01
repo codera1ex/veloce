@@ -68,7 +68,9 @@ export function AdminDashboard() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
   const [gyms, setGyms] = useState<GymListItem[]>([]);
+  const [gymsCursor, setGymsCursor] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
+  const [auditCursor, setAuditCursor] = useState<string | null>(null);
   const [planVersions, setPlanVersions] = useState<PlanDraftVersion[]>([]);
   const [selectedGym, setSelectedGym] = useState<GymDetail | null>(null);
   const [confirmLifecycle, setConfirmLifecycle] = useState<{
@@ -119,12 +121,14 @@ export function AdminDashboard() {
     setError('');
     try {
       const [gymsRes, auditRes, plansRes] = await Promise.all([
-        platformApi<{ items: GymListItem[] }>('gyms?limit=100'),
-        platformApi<{ items: AuditItem[] }>('audit?limit=100'),
+        platformApi<{ items: GymListItem[]; nextCursor?: string | null }>('gyms?limit=100'),
+        platformApi<{ items: AuditItem[]; nextCursor?: string | null }>('audit?limit=100'),
         platformApi<{ versions?: PlanDraftVersion[] }>('plans')
       ]);
       setGyms(gymsRes.items ?? []);
+      setGymsCursor(gymsRes.nextCursor ?? null);
       setAuditLogs(auditRes.items ?? []);
+      setAuditCursor(auditRes.nextCursor ?? null);
       setPlanVersions(plansRes.versions ?? []);
     } catch {
       setError('Unable to load platform data. Ensure MFA session and Phase 4 API are enabled.');
@@ -133,12 +137,48 @@ export function AdminDashboard() {
     }
   }, []);
 
+  async function loadMoreGyms() {
+    if (!gymsCursor || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await platformApi<{ items: GymListItem[]; nextCursor?: string | null }>(
+        `gyms?limit=100&after=${encodeURIComponent(gymsCursor)}`
+      );
+      setGyms((prev) => [...prev, ...(res.items ?? [])]);
+      setGymsCursor(res.nextCursor ?? null);
+    } catch {
+      setError('Unable to load more gyms.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadMoreAudit() {
+    if (!auditCursor || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await platformApi<{ items: AuditItem[]; nextCursor?: string | null }>(
+        `audit?limit=100&after=${encodeURIComponent(auditCursor)}`
+      );
+      setAuditLogs((prev) => [...prev, ...(res.items ?? [])]);
+      setAuditCursor(res.nextCursor ?? null);
+    } catch {
+      setError('Unable to load more audit logs.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   useEffect(() => {
     if (signedIn) {
       void refresh();
     } else {
       setGyms([]);
+      setGymsCursor(null);
       setAuditLogs([]);
+      setAuditCursor(null);
       setPlanVersions([]);
       setSelectedGym(null);
       setConfirmLifecycle(null);
@@ -972,6 +1012,19 @@ export function AdminDashboard() {
                       </div>
                     ))}
                   </div>
+
+                  {gymsCursor && (
+                    <div className="flex justify-center border-t border-[var(--dash-border)] p-4">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void loadMoreGyms()}
+                        className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface)] px-4 py-2 text-xs font-semibold text-[var(--dash-text)] hover:border-[var(--dash-border-hover)] disabled:opacity-50"
+                      >
+                        {busy ? 'Loading…' : 'Load more gyms'}
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -1149,6 +1202,18 @@ export function AdminDashboard() {
                     </tbody>
                   </table>
                 </div>
+                {auditCursor && (
+                  <div className="flex justify-center border-t border-[var(--dash-border)] p-4">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void loadMoreAudit()}
+                      className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface)] px-4 py-2 text-xs font-semibold text-[var(--dash-text)] hover:border-[var(--dash-border-hover)] disabled:opacity-50"
+                    >
+                      {busy ? 'Loading…' : 'Load more audit logs'}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

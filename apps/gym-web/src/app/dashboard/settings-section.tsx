@@ -48,10 +48,6 @@ export function SettingsSection({ view }: SettingsSectionProps) {
   const activeMembers = (view.members ?? []).filter(
     (m) => !m.archived && m.terms.some((t) => t.status === 'ACTIVE')
   ).length;
-  const maxMembers = 250;
-  const usagePct = Math.min(100, Math.round((activeMembers / maxMembers) * 100));
-  const meterColor =
-    usagePct >= 90 ? 'bg-rose-500' : usagePct >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
 
   function copyValue(val: string, label: string) {
     void navigator.clipboard?.writeText(val).then(() => setToast(`${label} copied.`));
@@ -172,10 +168,10 @@ export function SettingsSection({ view }: SettingsSectionProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-[var(--dash-text)]">
-                Starter Plan · SaaS Capacity
+                SaaS Subscription &amp; Active Members
               </h2>
               <p className="mt-0.5 text-xs text-[var(--dash-text-muted)]">
-                Live member capacity and subscription billing state.
+                Live active member count and subscription billing state.
               </p>
             </div>
             <span
@@ -191,20 +187,10 @@ export function SettingsSection({ view }: SettingsSectionProps) {
 
           <div className="mt-6 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/40 p-4">
             <div className="flex items-baseline justify-between text-xs">
-              <span className="font-medium text-[var(--dash-text-muted)]">
-                Active Member Capacity
+              <span className="font-medium text-[var(--dash-text-muted)]">Active Members</span>
+              <span className="dash-tabular text-base font-bold text-[var(--dash-text)]">
+                {activeMembers}
               </span>
-              <span className="dash-tabular font-bold text-[var(--dash-text)]">
-                {activeMembers} / {maxMembers} ({usagePct}%)
-              </span>
-            </div>
-            <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-[var(--dash-border)]">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${usagePct}%` }}
-                transition={{ duration: 0.45, ease: 'easeOut' }}
-                className={`h-full rounded-full ${meterColor}`}
-              />
             </div>
           </div>
         </div>

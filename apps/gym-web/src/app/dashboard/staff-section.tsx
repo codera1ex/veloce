@@ -131,6 +131,7 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
       const res = await gymApi<{ staffId?: string; requestRef?: string; code?: string }>('staff', {
         username
       });
+      let permWarning = false;
       if (res.staffId && newKeys.length > 0) {
         try {
           await gymApi(
@@ -143,7 +144,7 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
             'PUT'
           );
         } catch {
-          /* Permissions can also be updated immediately from the directory. */
+          permWarning = true;
         }
       }
       await onRefresh();
@@ -152,7 +153,13 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
       if (res.code) {
         setSetupCode({ username, code: res.code, requestRef: res.requestRef ?? '' });
       }
-      setToast(`Staff account ${username} created.`);
+      if (permWarning) {
+        setError(
+          'Staff account created, but initial permissions could not be applied. Update them from the directory.'
+        );
+      } else {
+        setToast(`Staff account ${username} created.`);
+      }
     } catch {
       setError('Could not add staff. Username must be unique.');
     } finally {

@@ -139,6 +139,7 @@ export default function WorkforceRecovery() {
   }
 
   const choose = (s: Stage) => {
+    if (stage === 'staff-password' && s === 'staff-code') return;
     generation.current++;
     setChallenge('');
     setReceipt('');

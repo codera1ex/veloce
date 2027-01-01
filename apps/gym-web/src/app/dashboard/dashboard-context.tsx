@@ -68,11 +68,16 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setError('');
     try {
       const nextView = await gymApi<OperationsView>('operations', { op: 'read' });
-      if (nextView.role === 'OWNER' && !nextView.readOnly) {
-        const staffRes = await gymApi<{ staff: OperationsView['staff'] }>('staff');
-        nextView.staff = staffRes.staff;
-      }
       setView(nextView);
+      if (nextView.role === 'OWNER' && !nextView.readOnly) {
+        try {
+          const staffRes = await gymApi<{ staff: OperationsView['staff'] }>('staff');
+          setView((prev) => (prev ? { ...prev, staff: staffRes.staff } : prev));
+        } catch {
+          setView((prev) => (prev ? { ...prev, staff: [] } : prev));
+          setError('Unable to load staff directory.');
+        }
+      }
       if (!nextView.readOnly) {
         try {
           const nextReport = await gymApi<FinanceReport>('operations', { op: 'report' });

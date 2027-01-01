@@ -86,13 +86,18 @@ export function ExpensesSection({ view, report, onRefresh }: ExpensesSectionProp
 
   const isOwner = view.role === 'OWNER';
 
-  const expenseEntries = useMemo(
-    () =>
-      [...(report?.history ?? [])]
-        .filter((h) => h.op === 'expense' || h.op === 'correct')
-        .sort((a, b) => (b.recordedAt || b.date).localeCompare(a.recordedAt || a.date)),
-    [report]
-  );
+  const expenseEntries = useMemo(() => {
+    const history = report?.history ?? [];
+    const replacedIds = new Set<string>();
+    for (const h of history) {
+      if ((h.op === 'correct' || h.op === 'void') && h.expense) {
+        replacedIds.add(h.expense);
+      }
+    }
+    return [...history]
+      .filter((h) => (h.op === 'expense' || h.op === 'correct') && !replacedIds.has(h.request))
+      .sort((a, b) => (b.recordedAt || b.date).localeCompare(a.recordedAt || a.date));
+  }, [report]);
 
   const revenuePaise = parsePaise(report?.collectionsPaise);
   const expensesPaise = parsePaise(report?.expensesPaise);
@@ -173,6 +178,10 @@ export function ExpensesSection({ view, report, onRefresh }: ExpensesSectionProp
     }
     const targetDate = dateInput || view.today;
     const categoryVal = noteInput.trim() ? `${categoryInput} · ${noteInput.trim()}` : categoryInput;
+    if (Array.from(categoryVal).length > 80) {
+      setError('Category and note combined must be 80 characters or fewer.');
+      return;
+    }
     const idempKey = JSON.stringify([targetDate, categoryVal, paiseNum]);
     const reqId =
       pendingExpenseRef.current?.key === idempKey
@@ -602,7 +611,17 @@ export function ExpensesSection({ view, report, onRefresh }: ExpensesSectionProp
                   </label>
 
                   <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
-                    Note (optional)
+                    <span className="flex items-center justify-between">
+                      <span>Note (optional)</span>
+                      <span className="dash-tabular text-[11px] text-[var(--dash-text-subtle)]">
+                        {Array.from(
+                          noteInput.trim()
+                            ? `${categoryInput} · ${noteInput.trim()}`
+                            : categoryInput
+                        ).length}
+                        /80 chars
+                      </span>
+                    </span>
                     <input
                       value={noteInput}
                       onChange={(e) => setNoteInput(e.target.value)}

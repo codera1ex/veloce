@@ -487,7 +487,7 @@ export default function GymLoginPage() {
           aria-label="Account links"
           className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--dash-border)] pt-4 text-xs font-medium"
         >
-          {!signedIn && realm === 'owner' && (
+          {!signedIn && realm === 'owner' && !website && (
             <a href="/register" className="text-[var(--dash-accent)] hover:opacity-80">
               Create gym account
             </a>

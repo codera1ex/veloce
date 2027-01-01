@@ -274,8 +274,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const activeMembers = (view?.members ?? []).filter(
     (m) => !m.archived && m.terms.some((t) => t.status === 'ACTIVE')
   ).length;
-  const memberLimit = 250;
-  const capacityPct = Math.min(100, Math.round((activeMembers / memberLimit) * 100));
   const pageTitle = PAGE_TITLES[pathname] ?? 'Overview';
 
   async function handleSignOut() {
@@ -397,27 +395,21 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             })}
         </nav>
 
-        {/* Sidebar Footer — SaaS Plan Capacity Widget */}
+        {/* Sidebar Footer — Workspace Summary */}
         {!collapsed && (
           <div className="p-3">
             <div className="dash-card rounded-xl p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[var(--dash-text)]">Starter Plan</span>
+                <span className="text-xs font-semibold text-[var(--dash-text)]">Workspace</span>
                 <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--dash-accent)]">
-                  {view?.state ?? 'ACTIVE'}
+                  {view?.state ?? '—'}
                 </span>
               </div>
               <div className="mt-2.5 flex items-baseline justify-between text-xs">
-                <span className="text-[var(--dash-text-muted)]">Member capacity</span>
+                <span className="text-[var(--dash-text-muted)]">Active members</span>
                 <span className="dash-tabular font-semibold text-[var(--dash-text)]">
-                  {activeMembers} / {memberLimit}
+                  {view ? activeMembers : '—'}
                 </span>
-              </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--dash-border)]">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 transition-all duration-500"
-                  style={{ width: `${capacityPct}%` }}
-                />
               </div>
             </div>
           </div>
@@ -451,7 +443,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 </h1>
                 <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--dash-accent)] sm:inline-flex">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                  {view?.role ?? 'OWNER'} · {view?.state ?? 'ACTIVE'}
+                  {view ? `${view.role} · ${view.state}` : 'Loading…'}
                 </span>
               </div>
               <p className="dash-tabular hidden text-xs text-[var(--dash-text-muted)] sm:block">
