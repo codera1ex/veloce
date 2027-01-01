@@ -26,20 +26,19 @@ function MembersContent() {
   }
 
   return (
-    <div className="rounded-2xl bg-white p-5 text-slate-900 shadow-sm">
-      <MembersSection
-        view={view}
-        report={report}
-        openAddModal={openAddModal}
-        onCloseAddModal={() => {
-          setOpenAddModal(false);
-          if (searchParams.get('action') === 'add') {
-            router.replace('/dashboard/members');
-          }
-        }}
-        onRefresh={refresh}
-      />
-    </div>
+    <MembersSection
+      view={view}
+      report={report}
+      openAddModal={openAddModal}
+      onOpenAddModal={() => setOpenAddModal(true)}
+      onCloseAddModal={() => {
+        setOpenAddModal(false);
+        if (searchParams.get('action') === 'add') {
+          router.replace('/dashboard/members');
+        }
+      }}
+      onRefresh={refresh}
+    />
   );
 }
 

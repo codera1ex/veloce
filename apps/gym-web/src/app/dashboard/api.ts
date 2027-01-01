@@ -10,6 +10,7 @@ export type PlanTerm = {
   durationUnit: string;
   pricePaise: string;
   active: boolean;
+  history?: Omit<PlanTerm, 'history' | 'id'>[];
 };
 
 export type MemberTerm = {
