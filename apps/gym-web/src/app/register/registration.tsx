@@ -1,7 +1,10 @@
 'use client';
-import ui from '../login/portal-login.module.css';
+
+import { AnimatePresence, motion } from 'framer-motion';
+import { CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { AuthShell, authInputClass } from '../login/auth-shell';
 import { setCodePointLimit } from '../text-length';
-import { useState, useEffect, type FormEvent } from 'react';
 
 export function PrivateEntry({ link = false }: { link?: boolean }) {
   const [available, set] = useState<boolean | null>(null);
@@ -14,55 +17,49 @@ export function PrivateEntry({ link = false }: { link?: boolean }) {
       .then(async (r) => set(r.ok && (await r.json()).available === true))
       .catch(() => set(false));
   }, []);
-  if (link)
+
+  if (link) {
     return available ? (
-      <a className={`mt-4 ${ui.navLink}`} href="/register">
+      <a
+        className="mt-4 inline-block text-xs font-semibold text-[var(--dash-accent)] hover:opacity-80"
+        href="/register"
+      >
         First time here? Register your gym
       </a>
     ) : null;
+  }
+
   return (
-    <main className={ui.secondary}>
-      <div className={ui.secondaryPanel}>
-        <div className={ui.brandEyebrow}>
-          <span className={ui.brandMark} aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span>
-            EXGYM <b>/</b> GYM WORKFORCE
-          </span>
-        </div>
-        <h1 className="my-5 text-3xl font-bold">Register your gym</h1>
-        <details className={ui.motionControls}>
-          <summary>Motion preferences</summary>
-          <label>
-            <input type="checkbox" autoComplete="off" /> Reduce decorative motion
-          </label>
-        </details>
-        <p className={ui.reducedNote}>Motion reduced by your device preference.</p>
-        {available ? (
-          <Registration />
-        ) : available === null ? (
-          <p role="status">Checking availability…</p>
-        ) : (
-          <LiveRegistration />
-        )}
-        <nav aria-label="Account links" className={ui.linkRow}>
-          <a href="/login" className={ui.navLinkMuted}>
-            Already have an account? Sign in
-          </a>
-        </nav>
-      </div>
-    </main>
+    <AuthShell
+      title="Register your gym"
+      subtitle="Create your ExGYM Owner account and get started with your gym workspace."
+      badge="Onboarding"
+      footer={
+        <a href="/login" className="text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]">
+          Already have an account? Sign in
+        </a>
+      }
+    >
+      {available ? (
+        <Registration />
+      ) : available === null ? (
+        <p role="status" className="mt-5 text-xs text-[var(--dash-text-muted)]">
+          Checking availability…
+        </p>
+      ) : (
+        <LiveRegistration />
+      )}
+    </AuthShell>
   );
 }
 
 function Registration() {
-  const [activate, change] = useState(false),
-    [busy, wait] = useState(false),
-    [message, say] = useState(''),
-    [done, finish] = useState(false);
+  const [activate, change] = useState(false);
+  const [busy, wait] = useState(false);
+  const [message, say] = useState('');
+  const [done, finish] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
   useEffect(() => {
     const clear = () =>
       document.querySelectorAll<HTMLInputElement>('main input[type=password]').forEach((input) => {
@@ -78,6 +75,7 @@ function Registration() {
       document.removeEventListener('visibilitychange', visibility);
     };
   }, []);
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -130,17 +128,33 @@ function Registration() {
       wait(false);
     }
   }
-  if (done) return <p role="status">Owner activated. Sign in to choose your private plan.</p>;
-  return (
-    <>
-      <p>Private registration for approved synthetic gyms only. Use your assigned details.</p>
-      <form method="post" key={String(activate)} onSubmit={submit} className="my-6">
-        <fieldset
-          disabled={busy}
-          className="space-y-4 [&_label]:block [&_input]:block [&_input]:w-full [&_input]:rounded-md [&_input]:border [&_input]:p-3"
+
+  if (done) {
+    return (
+      <div
+        role="status"
+        className="mt-5 space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-[var(--dash-accent)]"
+      >
+        <p className="font-semibold">Owner activated. Sign in to choose your private plan.</p>
+        <a
+          href="/login"
+          className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950"
         >
+          Go to Sign in
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-5">
+      <p className="text-xs text-[var(--dash-text-muted)]">
+        Private registration for approved synthetic gyms only. Use your assigned details.
+      </p>
+      <form method="post" key={String(activate)} onSubmit={submit} className="mt-4">
+        <fieldset disabled={busy} className="space-y-3.5">
           {activate ? (
-            <label>
+            <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
               Private inbox proof
               <input
                 required
@@ -149,11 +163,12 @@ function Registration() {
                 name="proof"
                 minLength={43}
                 maxLength={43}
+                className={authInputClass}
               />
             </label>
           ) : (
             <>
-              <label>
+              <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
                 Gym name
                 <input
                   required
@@ -161,13 +176,19 @@ function Registration() {
                   name="gym"
                   maxLength={240}
                   onInput={(e) => setCodePointLimit(e.currentTarget, 120)}
+                  className={authInputClass}
                 />
               </label>
-              <label>
+              <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
                 Gym code
-                <input required name="code" pattern="wf-[a-f0-9]{21}" />
+                <input
+                  required
+                  name="code"
+                  pattern="wf-[a-f0-9]{21}"
+                  className={authInputClass}
+                />
               </label>
-              <label>
+              <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
                 Owner name
                 <input
                   required
@@ -175,42 +196,79 @@ function Registration() {
                   name="owner"
                   maxLength={240}
                   onInput={(e) => setCodePointLimit(e.currentTarget, 120)}
+                  className={authInputClass}
                 />
               </label>
-              <label>
+              <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
                 Owner email
-                <input required name="email" type="email" pattern=".+@example\.invalid" />
+                <input
+                  required
+                  name="email"
+                  type="email"
+                  pattern=".+@example\.invalid"
+                  className={authInputClass}
+                />
               </label>
-              <label>
+              <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
                 Gym phone
-                <input required type="tel" name="phone" pattern="\+[1-9][0-9]{0,14}" />
+                <input
+                  required
+                  type="tel"
+                  name="phone"
+                  pattern="\+[1-9][0-9]{0,14}"
+                  className={authInputClass}
+                />
               </label>
-              <label>
+              <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
                 Gym address
-                <input required pattern=".*\S.*" name="address" />
+                <input required pattern=".*\S.*" name="address" className={authInputClass} />
               </label>
             </>
           )}
-          <label>
+          <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
             {activate ? 'Original password' : 'Create password (15–128 characters)'}
-            <input
-              required
-              type="password"
-              autoComplete="new-password"
-              name="password"
-              maxLength={256}
-              onInput={(e) => setCodePointLimit(e.currentTarget, 128, 15)}
-            />
+            <div className="relative">
+              <input
+                required
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                name="password"
+                maxLength={256}
+                onInput={(e) => setCodePointLimit(e.currentTarget, 128, 15)}
+                className={`${authInputClass} pr-11`}
+              />
+              <button
+                type="button"
+                className="absolute right-2.5 top-[calc(50%+3px)] -translate-y-1/2 rounded-lg p-1.5 text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </label>
-          <button className="w-full rounded-md bg-blue-800 p-3 font-semibold text-white">
+          <button
+            type="submit"
+            disabled={busy}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {busy ? 'Please wait…' : activate ? 'Activate Owner' : 'Submit registration'}
           </button>
         </fieldset>
       </form>
-      <p role="status">{message}</p>
+      {message && (
+        <p
+          role="status"
+          className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-[var(--dash-amber)]"
+        >
+          {message}
+        </p>
+      )}
       <button
         type="button"
-        className={`mt-3 ${ui.inlineAction}`}
+        className="mt-3 text-xs font-semibold text-[var(--dash-accent)] hover:opacity-80"
         disabled={busy}
         onClick={() => {
           change(!activate);
@@ -219,9 +277,10 @@ function Registration() {
       >
         {activate ? 'Back to registration' : 'Already registered? Activate Owner'}
       </button>
-    </>
+    </div>
   );
 }
+
 function LiveRegistration() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -273,32 +332,37 @@ function LiveRegistration() {
 
   if (receipt) {
     return (
-      <div
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
         role="status"
-        className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900"
+        className="mt-5 space-y-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-[var(--dash-accent)]"
       >
-        <p className="font-semibold">Registration request submitted</p>
-        <p className="mt-1">
-          Reference: <span className="font-mono text-xs">{receipt}</span>. Check your email for
+        <div className="flex items-center gap-2 font-semibold">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>Registration request submitted</span>
+        </div>
+        <p className="text-[var(--dash-text)]">
+          Reference: <span className="dash-tabular font-mono">{receipt}</span>. Check your email for
           activation instructions.
         </p>
-      </div>
+      </motion.div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-      <fieldset disabled={busy} className="space-y-4">
-        <label className="block text-sm font-medium text-slate-800">
+    <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+      <fieldset disabled={busy} className="space-y-3.5">
+        <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
           Gym Name
           <input
             name="displayName"
             required
             placeholder="Ironworks Fitness"
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            className={authInputClass}
           />
         </label>
-        <label className="block text-sm font-medium text-slate-800">
+        <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
           Owner Email
           <input
             name="email"
@@ -306,19 +370,28 @@ function LiveRegistration() {
             autoComplete="email"
             required
             placeholder="owner@example.com"
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            className={authInputClass}
           />
         </label>
-        {error && (
-          <p role="alert" className="text-xs text-rose-600">
-            {error}
-          </p>
-        )}
+        <AnimatePresence>
+          {error && (
+            <motion.p
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              role="alert"
+              className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-[var(--dash-rose)]"
+            >
+              {error}
+            </motion.p>
+          )}
+        </AnimatePresence>
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-emerald-400 disabled:opacity-50"
         >
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}
           {busy ? 'Submitting…' : 'Start Free Pilot'}
         </button>
       </fieldset>
