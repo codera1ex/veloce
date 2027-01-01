@@ -5,8 +5,14 @@ export class Phase4PlatformReadRows {
  constructor(private readonly tx:Pick<PoolClient,'query'>){}
  async listGyms(after:string|null,limit:number){
   if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('Invalid page limit');
+  const counts=after===null?(await this.tx.query<{total:number;active:number;pending:number;suspended:number}>(`
+  SELECT count(*)::int AS total,
+    (count(*) FILTER(WHERE billing_status IN ('NO_PLAN','PENDING_ACTIVATION') AND admin_status='NONE'))::int AS pending,
+    (count(*) FILTER(WHERE billing_status IN ('ACTIVE','GRACE_PERIOD') AND admin_status='NONE'))::int AS active,
+    (count(*) FILTER(WHERE admin_status IN ('SUSPENDED','LOCKED')))::int AS suspended
+  FROM public.tenants`)).rows[0]:undefined;
   const r=await this.tx.query<{id:string;name:string;billing_status:string;admin_status:string;subscription_id:string|null}>('SELECT t.id,t.name,t.billing_status,t.admin_status,s.id AS subscription_id FROM public.tenants t LEFT JOIN public.saas_subscriptions s ON s.tenant_id=t.id WHERE ($1::uuid IS NULL OR t.id>$1) ORDER BY t.id LIMIT $2',[after,limit+1]);
-  const page=r.rows.slice(0,limit);return {items:page.map(v=>({id:v.id,name:v.name,cachedBillingState:v.billing_status,administrativeState:v.admin_status,subscriptionId:v.subscription_id})),nextCursor:r.rows.length>limit?page.at(-1)!.id:null};
+  const page=r.rows.slice(0,limit);return {...(counts?{counts}:{}),items:page.map(v=>({id:v.id,name:v.name,cachedBillingState:v.billing_status,administrativeState:v.admin_status,subscriptionId:v.subscription_id})),nextCursor:r.rows.length>limit?page.at(-1)!.id:null};
  }
  async readGymSnapshot(tenantId:string){
   // Detail, ledger rows and the instant used to interpret them must share one statement snapshot.

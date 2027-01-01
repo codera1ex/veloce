@@ -32,3 +32,5 @@ backups/
 !packages/database/phase5/0000_private_operations.sql
 !packages/database/phase5/0001_selection_and_renewal.sql
 !packages/database/phase6/0000_private_finance.sql
+!packages/database/phase3/0006_activation_reissue.sql
+!packages/database/phase6/0002_approved_operations.sql

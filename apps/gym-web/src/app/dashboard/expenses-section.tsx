@@ -1,4 +1,5 @@
 'use client';
+import { expenseCategory as normalizeCategory, currentExpenses } from './finance-projection';
 
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -59,16 +60,6 @@ function parsePaise(val: string | null | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function normalizeCategory(raw: string | undefined): string {
-  const val = (raw ?? '').trim().toLowerCase();
-  if (val.includes('rent')) return 'Rent';
-  if (val.includes('electric') || val.includes('power') || val.includes('utility')) return 'Electricity';
-  if (val.includes('equip') || val.includes('gear')) return 'Equipment';
-  if (val.includes('sal') || val.includes('payroll') || val.includes('staff')) return 'Salaries';
-  if (val.includes('maint') || val.includes('clean') || val.includes('repair')) return 'Maintenance';
-  return 'Other';
-}
-
 export function ExpensesSection({ view, report, onRefresh }: ExpensesSectionProps) {
   const [query, setQuery] = useState('');
   const [catFilter, setCatFilter] = useState<string>('All');
@@ -86,18 +77,7 @@ export function ExpensesSection({ view, report, onRefresh }: ExpensesSectionProp
 
   const isOwner = view.role === 'OWNER';
 
-  const expenseEntries = useMemo(() => {
-    const history = report?.history ?? [];
-    const replacedIds = new Set<string>();
-    for (const h of history) {
-      if ((h.op === 'correct' || h.op === 'void') && h.expense) {
-        replacedIds.add(h.expense);
-      }
-    }
-    return [...history]
-      .filter((h) => (h.op === 'expense' || h.op === 'correct') && !replacedIds.has(h.request))
-      .sort((a, b) => (b.recordedAt || b.date).localeCompare(a.recordedAt || a.date));
-  }, [report]);
+  const expenseEntries = useMemo(() => currentExpenses(report), [report]);
 
   const revenuePaise = parsePaise(report?.collectionsPaise);
   const expensesPaise = parsePaise(report?.expensesPaise);
@@ -288,9 +268,7 @@ export function ExpensesSection({ view, report, onRefresh }: ExpensesSectionProp
       {/* Visual P&L Analytics Row */}
       <section className="grid gap-5 lg:grid-cols-2">
         <div className="dash-card rounded-2xl p-5">
-          <h2 className="text-sm font-semibold text-[var(--dash-text)]">
-            Revenue vs Expenses
-          </h2>
+          <h2 className="text-sm font-semibold text-[var(--dash-text)]">Revenue vs Expenses</h2>
           <p className="mt-0.5 text-xs text-[var(--dash-text-muted)]">
             Operating surplus comparison (INR)
           </p>
@@ -599,9 +577,7 @@ export function ExpensesSection({ view, report, onRefresh }: ExpensesSectionProp
                     Payment Mode
                     <select
                       value={modeInput}
-                      onChange={(e) =>
-                        setModeInput(e.target.value as 'UPI' | 'Cash' | 'Card')
-                      }
+                      onChange={(e) => setModeInput(e.target.value as 'UPI' | 'Cash' | 'Card')}
                       className="mt-1.5 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-solid)] px-3 py-2.5 text-sm text-[var(--dash-text)]"
                     >
                       <option value="UPI">UPI</option>
@@ -614,11 +590,13 @@ export function ExpensesSection({ view, report, onRefresh }: ExpensesSectionProp
                     <span className="flex items-center justify-between">
                       <span>Note (optional)</span>
                       <span className="dash-tabular text-[11px] text-[var(--dash-text-subtle)]">
-                        {Array.from(
-                          noteInput.trim()
-                            ? `${categoryInput} · ${noteInput.trim()}`
-                            : categoryInput
-                        ).length}
+                        {
+                          Array.from(
+                            noteInput.trim()
+                              ? `${categoryInput} · ${noteInput.trim()}`
+                              : categoryInput
+                          ).length
+                        }
                         /80 chars
                       </span>
                     </span>

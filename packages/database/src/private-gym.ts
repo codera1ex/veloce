@@ -1,10 +1,16 @@
 import type { Pool } from 'pg';
 
-export function privateGymStore(pool: Pool) {
+export function privateGymStore(pool: Pool, live = false) {
   return {
+    async offer(ref: string) {
+      const result = await pool.query('SELECT gym_private.live_offer($1) AS data', [ref]);
+      return result.rows[0]?.data;
+    },
     async operate(ref: string, command: Record<string, unknown>) {
       const result = await pool.query<{ data: unknown }>(
-        'SELECT gym_private.operate($1,$2) AS data',
+        live
+          ? 'SELECT gym_private.live_operate($1,$2) AS data'
+          : 'SELECT gym_private.operate($1,$2) AS data',
         [ref, command]
       );
       return result.rows[0]!.data;
@@ -16,8 +22,14 @@ export function privateGymStore(pool: Pool) {
         await client.query('BEGIN');
         const result = await run({
           async lock(ref) {
-            return (await client.query('SELECT gym_private.context($1) AS data', [ref])).rows[0]
-              .data;
+            return (
+              await client.query(
+                live
+                  ? 'SELECT gym_private.live_context($1) AS data'
+                  : 'SELECT gym_private.context($1) AS data',
+                [ref]
+              )
+            ).rows[0].data;
           },
           async receipt(ref, request) {
             return (
@@ -53,9 +65,7 @@ export function privateGymStore(pool: Pool) {
   };
 }
 interface PrivateSelectionRows {
-  lock(
-    ref: string
-  ): Promise<{
+  lock(ref: string): Promise<{
     tenantId: string;
     ownerId: string;
     role: string;

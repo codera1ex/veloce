@@ -1,4 +1,5 @@
 'use client';
+import { projectPayments } from './finance-projection';
 
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -53,16 +54,6 @@ function parsePaise(val: string | null | undefined): number {
   if (!val) return 0;
   const n = Number(val);
   return Number.isFinite(n) ? n : 0;
-}
-
-function detectMode(category?: string, reason?: string): 'UPI' | 'Cash' | 'Card' | 'Recorded' {
-  const raw = `${category ?? ''} ${reason ?? ''}`.toUpperCase();
-  if (raw.includes('UPI')) return 'UPI';
-  if (raw.includes('CASH')) return 'Cash';
-  if (raw.includes('CARD') || raw.includes('BANK') || raw.includes('NEFT') || raw.includes('IMPS')) {
-    return 'Card';
-  }
-  return 'Recorded';
 }
 
 function initials(name: string): string {
@@ -150,7 +141,7 @@ export function PaymentsSection({
           }
         }
         setStaffBalances(collected);
-        if (anyFailed && collected.length === 0) {
+        if (anyFailed) {
           setDuesError('Unable to load member dues.');
         }
       })
@@ -163,7 +154,7 @@ export function PaymentsSection({
   }, [isOwner, canRecord, report, members]);
 
   const openBalances = useMemo(() => {
-    const source = report ? report.balances ?? [] : staffBalances;
+    const source = report ? (report.balances ?? []) : staffBalances;
     return source.filter((b) => parsePaise(b.outstandingPaise) > 0);
   }, [report, staffBalances]);
 
@@ -175,31 +166,12 @@ export function PaymentsSection({
     [report]
   );
 
-  const payEntries = useMemo(
-    () => paymentHistory.filter((h) => h.op === 'pay'),
-    [paymentHistory]
-  );
-
-  const { upiTotal, nonUpiTotal, upiPct } = useMemo(() => {
-    let upi = 0;
-    let nonUpi = 0;
-    for (const entry of payEntries) {
-      const amt = parsePaise(entry.amountPaise);
-      if (detectMode(entry.category, entry.reason) === 'UPI') upi += amt;
-      else nonUpi += amt;
-    }
-    const sum = upi + nonUpi;
-    return {
-      upiTotal: upi,
-      nonUpiTotal: nonUpi,
-      upiPct: sum > 0 ? Math.round((upi / sum) * 100) : 0
-    };
-  }, [payEntries]);
+  const projection = useMemo(() => projectPayments(report), [report]);
 
   const filteredLedger = useMemo(() => {
     const q = query.trim().toLowerCase();
     return paymentHistory.filter((entry) => {
-      const mode = detectMode(entry.category, entry.reason);
+      const mode = projection.original(entry)?.method ?? 'Recorded';
       if (modeFilter !== 'All' && mode !== modeFilter) return false;
       if (q) {
         const mName = (entry.member ? memberById.get(entry.member)?.name : '') ?? '';
@@ -208,7 +180,7 @@ export function PaymentsSection({
       }
       return true;
     });
-  }, [memberById, modeFilter, paymentHistory, query]);
+  }, [memberById, modeFilter, paymentHistory, query, projection]);
 
   useEffect(() => {
     const first = openBalances[0];
@@ -268,9 +240,16 @@ export function PaymentsSection({
     }
     const paise = String(paiseNum);
     const member = memberById.get(selectedBalance.member);
-    const latestPlan = member?.terms[member.terms.length - 1]?.name ?? 'Membership';
+    const latestPlan = selectedBalance.planName ?? 'Membership';
     const targetDate = paymentDate || view.today;
-    const idempKey = JSON.stringify([selectedBalance.member, selectedBalance.charge, targetDate, paise]);
+    const idempKey = JSON.stringify([
+      selectedBalance.member,
+      selectedBalance.charge,
+      targetDate,
+      paise,
+      paymentMode,
+      reference.trim()
+    ]);
     const reqId =
       pendingCollectRef.current?.key === idempKey
         ? pendingCollectRef.current.requestRef
@@ -287,7 +266,9 @@ export function PaymentsSection({
         date: targetDate,
         amountPaise: paise,
         allocations: [{ charge: selectedBalance.charge, amountPaise: paise }],
-        replaces: null
+        replaces: null,
+        method: paymentMode,
+        reference: reference.trim() || null
       });
       pendingCollectRef.current = null;
       await onRefresh();
@@ -339,6 +320,15 @@ export function PaymentsSection({
     }
   }
 
+  if (isOwner && !report)
+    return (
+      <section className="dash-card rounded-xl p-5" role="status">
+        Finance data unavailable. Dues have not been verified.{' '}
+        <button type="button" className="underline" onClick={() => void onRefresh()}>
+          Retry
+        </button>
+      </section>
+    );
   const activeBalance = openBalances.find((b) => b.charge === selectedChargeId);
 
   return (
@@ -372,7 +362,7 @@ export function PaymentsSection({
             {formatInr(report?.collectionsPaise)}
           </p>
           <p className="dash-tabular mt-1 text-xs text-[var(--dash-text-muted)]">
-            {payEntries.length} {payEntries.length === 1 ? 'receipt' : 'receipts'}
+            {report ? projection.count + ' receipts' : 'Report unavailable'}
           </p>
         </div>
 
@@ -384,7 +374,12 @@ export function PaymentsSection({
             </span>
           </div>
           <p className="dash-tabular mt-1.5 text-2xl font-bold text-[var(--dash-amber)]">
-            {formatInr(report?.outstandingPaise)}
+            {formatInr(
+              report?.outstandingPaise ??
+                (!duesLoading && !duesError && canRecord
+                  ? openBalances.reduce((n, b) => n + BigInt(b.outstandingPaise), 0n).toString()
+                  : null)
+            )}
           </p>
           <p className="dash-tabular mt-1 text-xs text-[var(--dash-text-muted)]">
             {openBalances.length} open {openBalances.length === 1 ? 'balance' : 'balances'}
@@ -393,17 +388,15 @@ export function PaymentsSection({
 
         <div className="dash-card rounded-2xl p-4">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-[var(--dash-text-muted)]">UPI Share</p>
+            <p className="text-xs font-medium text-[var(--dash-text-muted)]">UPI (net)</p>
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-[var(--dash-cyan)]">
               <Smartphone className="h-4 w-4" />
             </span>
           </div>
           <p className="dash-tabular mt-1.5 text-2xl font-bold text-[var(--dash-text)]">
-            {formatInr(String(upiTotal))}
+            {formatInr(report ? String(projection.upi) : null)}
           </p>
-          <p className="dash-tabular mt-1 text-xs text-[var(--dash-text-muted)]">
-            {upiPct}% of total collections
-          </p>
+          <p className="dash-tabular mt-1 text-xs text-[var(--dash-text-muted)]">Current period</p>
         </div>
 
         <div className="dash-card rounded-2xl p-4">
@@ -414,10 +407,10 @@ export function PaymentsSection({
             </span>
           </div>
           <p className="dash-tabular mt-1.5 text-2xl font-bold text-[var(--dash-text)]">
-            {formatInr(String(nonUpiTotal))}
+            {formatInr(report ? String(projection.other) : null)}
           </p>
           <p className="dash-tabular mt-1 text-xs text-[var(--dash-text-muted)]">
-            {100 - (upiTotal + nonUpiTotal > 0 ? upiPct : 100)}% non-UPI
+            Unknown method · {formatInr(report ? String(projection.unknown) : null)}
           </p>
         </div>
       </section>
@@ -497,7 +490,7 @@ export function PaymentsSection({
               {openBalances.map((b, idx) => {
                 const member = memberById.get(b.member);
                 const mName = member?.name ?? 'Member';
-                const planName = member?.terms[member.terms.length - 1]?.name ?? 'Membership';
+                const planName = b.planName ?? 'Membership';
                 return (
                   <motion.div
                     key={b.charge}
@@ -595,11 +588,11 @@ export function PaymentsSection({
                     {filteredLedger.map((entry) => {
                       const member = entry.member ? memberById.get(entry.member) : undefined;
                       const mName = member?.name ?? 'Member';
-                      const planName =
-                        member?.terms[member.terms.length - 1]?.name ?? 'Membership';
-                      const mode = detectMode(entry.category, entry.reason);
+                      const planName = projection.plan(entry);
+                      const mode = projection.original(entry)?.method ?? 'Recorded';
                       const isReverse = entry.op === 'reverse';
-                      const paymentId = entry.payment ?? (entry.op === 'pay' ? entry.request : undefined);
+                      const paymentId =
+                        entry.payment ?? (entry.op === 'pay' ? entry.request : undefined);
                       return (
                         <tr
                           key={entry.request}
@@ -607,7 +600,7 @@ export function PaymentsSection({
                         >
                           <td className="px-5 py-3.5 font-semibold text-[var(--dash-text)]">
                             {mName}
-                            {isReverse && (
+                            {(isReverse || projection.reversed.has(entry.request)) && (
                               <span className="ml-2 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--dash-rose)]">
                                 REVERSED
                               </span>
@@ -628,7 +621,9 @@ export function PaymentsSection({
                             {formatInr(entry.amountPaise)}
                           </td>
                           <td className="dash-tabular px-4 py-3.5 text-[var(--dash-text-muted)]">
-                            {entry.recordedAt ? entry.recordedAt.slice(0, 16).replace('T', ' ') : entry.date}
+                            {entry.recordedAt
+                              ? entry.recordedAt.slice(0, 16).replace('T', ' ')
+                              : entry.date}
                           </td>
                           <td className="px-5 py-3.5 text-right">
                             <div className="inline-flex items-center gap-1.5">
@@ -642,7 +637,7 @@ export function PaymentsSection({
                                     amount: formatInr(entry.amountPaise),
                                     mode,
                                     date: entry.date,
-                                    ref: (paymentId ?? entry.request).slice(0, 12)
+                                    ref: projection.original(entry)?.reference ?? 'Recorded'
                                   })
                                 }
                                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--dash-border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dash-text)] hover:border-[var(--dash-border-hover)]"
@@ -650,19 +645,23 @@ export function PaymentsSection({
                                 <FileText className="h-3 w-3" />
                                 View
                               </button>
-                              {isOwner && !view.readOnly && !isReverse && Boolean(paymentId) && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setError('');
-                                    setReversingId(paymentId ?? null);
-                                  }}
-                                  aria-label="Reverse payment"
-                                  className="rounded-lg border border-[var(--dash-border)] p-1 text-[var(--dash-text-muted)] hover:border-rose-500/40 hover:text-[var(--dash-rose)]"
-                                >
-                                  <RotateCcw className="h-3 w-3" />
-                                </button>
-                              )}
+                              {isOwner &&
+                                !view.readOnly &&
+                                !isReverse &&
+                                paymentId &&
+                                !projection.reversed.has(paymentId) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setError('');
+                                      setReversingId(paymentId ?? null);
+                                    }}
+                                    aria-label="Reverse payment"
+                                    className="rounded-lg border border-[var(--dash-border)] p-1 text-[var(--dash-text-muted)] hover:border-rose-500/40 hover:text-[var(--dash-rose)]"
+                                  >
+                                    <RotateCcw className="h-3 w-3" />
+                                  </button>
+                                )}
                             </div>
                           </td>
                         </tr>
@@ -767,7 +766,9 @@ export function PaymentsSection({
                   </label>
 
                   <div>
-                    <p className="text-xs font-medium text-[var(--dash-text-muted)]">Payment Mode</p>
+                    <p className="text-xs font-medium text-[var(--dash-text-muted)]">
+                      Payment Mode
+                    </p>
                     <div className="mt-1.5 grid grid-cols-3 gap-2">
                       {(
                         [
@@ -811,6 +812,7 @@ export function PaymentsSection({
                   <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
                     Reference / Note (optional)
                     <input
+                      maxLength={120}
                       value={reference}
                       onChange={(e) => setReference(e.target.value)}
                       placeholder="UPI Ref / Receipt #"
@@ -909,6 +911,10 @@ export function PaymentsSection({
                 <div className="flex justify-between">
                   <dt className="text-[var(--dash-text-muted)]">Date</dt>
                   <dd className="dash-tabular text-[var(--dash-text)]">{receiptModal.date}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt>Reference</dt>
+                  <dd className="break-all">{receiptModal.ref}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-[var(--dash-text-muted)]">Receipt ID</dt>

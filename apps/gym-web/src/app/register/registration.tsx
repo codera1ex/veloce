@@ -47,7 +47,10 @@ export function PrivateEntry({ link = false }: { link?: boolean }) {
           Checking availability…
         </p>
       ) : (
-        <LiveRegistration />
+        <>
+          <LiveRegistration />
+          <RequestActivation />
+        </>
       )}
     </AuthShell>
   );
@@ -181,12 +184,7 @@ function Registration() {
               </label>
               <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
                 Gym code
-                <input
-                  required
-                  name="code"
-                  pattern="wf-[a-f0-9]{21}"
-                  className={authInputClass}
-                />
+                <input required name="code" pattern="wf-[a-f0-9]{21}" className={authInputClass} />
               </label>
               <label className="block text-xs font-medium text-[var(--dash-text-muted)]">
                 Owner name
@@ -293,6 +291,50 @@ function createRequestUuid(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+function RequestActivation() {
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const email = String(new FormData(e.currentTarget).get('email') ?? '').trim();
+    setBusy(true);
+    try {
+      const r = await fetch('/api/v1/onboarding/resend', {
+        method: 'POST',
+        redirect: 'error',
+        headers: { 'content-type': 'application/json', 'x-exgym-request': '1' },
+        body: JSON.stringify({ email })
+      });
+      setStatus(
+        r.status === 202
+          ? 'If your link expired or delivery failed, check your email. Allow a minute between retries.'
+          : r.status === 429
+            ? 'Please wait before retrying.'
+            : 'Delivery unavailable. Try later.'
+      );
+    } catch {
+      setStatus('Connection interrupted. Please retry.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details className="mt-4 text-sm">
+      <summary>Missing or expired activation link?</summary>
+      <form onSubmit={submit}>
+        <label>
+          Registered email
+          <input name="email" type="email" required maxLength={254} className={authInputClass} />
+        </label>
+        <button disabled={busy} className="py-3">
+          Request replacement link
+        </button>
+        <p role="status">{status}</p>
+      </form>
+    </details>
+  );
+}
 function LiveRegistration() {
   const [mode, setMode] = useState<'register' | 'activate'>('register');
   const [initialProof, setInitialProof] = useState('');
@@ -426,7 +468,12 @@ function LiveRegistration() {
         return;
       }
       if (!r.ok) {
-        setError('Registration is currently unavailable or invalid. Please check your details.');
+        const body = await r.json().catch(() => ({}));
+        setError(
+          body.code === 'DELIVERY_PENDING'
+            ? 'Registration saved. Email delivery failed. Request a replacement link after one minute.'
+            : 'Registration is currently unavailable or invalid. Please check your details.'
+        );
         return;
       }
       const res = (await r.json()) as { requestRef?: string };
@@ -475,8 +522,8 @@ function LiveRegistration() {
             <span>Registration request submitted</span>
           </div>
           <p className="text-[var(--dash-text)]">
-            Reference: <span className="dash-tabular font-mono">{receipt}</span>. Check your email for
-            activation instructions.
+            Reference: <span className="dash-tabular font-mono">{receipt}</span>. Check your email
+            for activation instructions.
           </p>
         </motion.div>
         <button

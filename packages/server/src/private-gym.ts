@@ -165,6 +165,7 @@ export function validGymCommand(c: Command) {
   const exact = (...fields: string[]) =>
     Object.keys(c).length === fields.length + 2 && fields.every((k) => Object.hasOwn(c, k));
   if (c.op === 'read') return Object.keys(c).length === 1;
+  if (c.op === 'confirm') return exact() && id(c.membership);
   if (c.op === 'dues') return exact() && id(c.member);
   if (c.op === 'report')
     return (
@@ -187,7 +188,18 @@ export function validGymCommand(c: Command) {
   switch (c.op) {
     case 'pay':
       return (
-        exact('member', 'amountPaise', 'date', 'allocations', 'replaces') &&
+        (exact('member', 'amountPaise', 'date', 'allocations', 'replaces') ||
+          (exact(
+            'member',
+            'amountPaise',
+            'date',
+            'allocations',
+            'replaces',
+            'method',
+            'reference'
+          ) &&
+            ['UPI', 'Cash', 'Card'].some((method) => method === c.method) &&
+            (c.reference === null || label(c.reference, 120)))) &&
         id(c.member) &&
         date(c.date) &&
         (c.replaces === null || id(c.replaces)) &&

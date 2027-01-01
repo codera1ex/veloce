@@ -21,6 +21,7 @@ export type MemberTerm = {
   status: string;
   pricePaise: string;
   kind?: string;
+  membershipId?: string;
 };
 
 export type MemberRecord = {
@@ -43,6 +44,7 @@ export type StaffRecord = {
 };
 
 export type FinanceBalance = {
+  planName?: string;
   charge: string;
   member: string;
   amountPaise: string;
@@ -58,6 +60,9 @@ export type MemberDueItem = {
 };
 
 export type FinanceEntry = {
+  method?: 'UPI' | 'Cash' | 'Card';
+  reference?: string;
+  allocations?: { charge: string; amountPaise: string }[];
   op: string;
   request: string;
   date: string;
@@ -87,6 +92,7 @@ export type FinanceReport = {
 };
 
 export type OperationsView = {
+  live?: boolean;
   today: string;
   state: string;
   role: string;

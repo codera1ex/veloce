@@ -27,7 +27,9 @@ export interface OnboardingHttpOptions {
   trustedProxies?: ReadonlySet<string> | readonly string[];
   register(input: Json, ip: string): Promise<{ requestRef: string }>;
   activate(input: Json, ip: string): Promise<void>;
+  resend?(input: Json, ip: string): Promise<void>;
   listPlans(): Promise<unknown>;
+  approvedOffer?(accessToken: string): Promise<unknown>;
   selectPlan(accessToken: string, input: Json): Promise<unknown>;
 }
 
@@ -45,6 +47,10 @@ export function createOnboardingRouter(opts: OnboardingHttpOptions): Router {
           return;
         }
         const message = err instanceof Error ? err.message : '';
+        if (message === 'Activation delivery pending') {
+          res.status(503).json({ code: 'DELIVERY_PENDING' });
+          return;
+        }
         const pgCode =
           typeof err === 'object' && err !== null && 'code' in err
             ? String((err as { code?: unknown }).code ?? '')
@@ -62,9 +68,7 @@ export function createOnboardingRouter(opts: OnboardingHttpOptions): Router {
     };
 
   const trusted =
-    opts.trustedProxies instanceof Set
-      ? opts.trustedProxies
-      : new Set(opts.trustedProxies ?? []);
+    opts.trustedProxies instanceof Set ? opts.trustedProxies : new Set(opts.trustedProxies ?? []);
 
   const clientIp = (req: Request) => {
     const peer = (req.socket.remoteAddress ?? 'unknown').replace(/^::ffff:/, '');
@@ -98,10 +102,31 @@ export function createOnboardingRouter(opts: OnboardingHttpOptions): Router {
     })
   );
 
+  router.post(
+    '/api/v1/onboarding/resend',
+    handle(async (req, res) => {
+      verifyWebOrigin(req);
+      if (!opts.resend) throw Error('Delivery unavailable');
+      await opts.resend(body(req), clientIp(req));
+      res.sendStatus(202);
+    })
+  );
+
   router.get(
     '/api/v1/onboarding/plans',
     handle(async (_req, res) => {
-      res.set('Cache-Control', 'no-store').json(await opts.listPlans());
+      res.json(await opts.listPlans());
+    })
+  );
+  router.get(
+    '/api/v1/onboarding/offer',
+    handle(async (req, res) => {
+      if (!opts.approvedOffer) throw Error('Plan selection unavailable');
+      const access = parseCookies(req).get('__Host-gym') ?? '';
+      const actor = await opts.identity.who('WORKFORCE', access);
+      if (!actor || !('role' in actor) || actor.role !== 'OWNER')
+        throw new IdentityRejected(403, 'REQUEST_DENIED');
+      res.set('Cache-Control', 'no-store').json(await opts.approvedOffer(access));
     })
   );
 

@@ -30,7 +30,7 @@ export interface SelectionTransaction {
  appendSelectionAudit(input:{tenantId:string;ownerId:string;requestRef:string;planVersionId:string}):Promise<void>;
 }
 export interface OnboardingTransactions {
- bootstrap<T>(fn:(tx:BootstrapTransaction)=>Promise<T>):Promise<T>;
+ bootstrap<T>(fn:(tx:BootstrapTransaction)=>Promise<T>, intentRef?:string):Promise<T>;
  selection<T>(fn:(tx:SelectionTransaction)=>Promise<T>):Promise<T>;
 }
 /** Undefined ports are intentionally unavailable. Enabling requires actual trusted
@@ -53,7 +53,7 @@ export class OnboardingApplication {
    await tx.saveReceipt({...intent,tenantId,ownerId});
    await tx.appendAudit({tenantId,ownerId,event:intent.kind==='SELF_SIGNUP'?'EVT-004':'EVT-005',requestRef:intent.requestRef});
    return {requestRef:intent.requestRef};
-  });
+  },intent.intentRef);
  }
  async select(input:SelectionIntent){
   if(!this.ports)throw Error('Plan selection unavailable');

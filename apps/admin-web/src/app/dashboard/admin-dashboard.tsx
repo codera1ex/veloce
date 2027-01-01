@@ -38,13 +38,7 @@ import {
 
 type AdminTab = 'gyms' | 'plans' | 'audit' | 'deletions';
 type GymFilter =
-  | 'All'
-  | 'Pending'
-  | 'Active'
-  | 'Suspended'
-  | 'NO_PLAN'
-  | 'GRACE_PERIOD'
-  | 'ARCHIVED';
+  'All' | 'Pending' | 'Active' | 'Suspended' | 'NO_PLAN' | 'GRACE_PERIOD' | 'ARCHIVED';
 
 function billingTone(state: string): string {
   if (state === 'ACTIVE') return 'bg-emerald-500/15 text-[var(--dash-emerald)]';
@@ -67,6 +61,12 @@ export function AdminDashboard() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
+  const [counts, setCounts] = useState<{
+    total: number;
+    pending: number;
+    active: number;
+    suspended: number;
+  } | null>(null);
   const [gyms, setGyms] = useState<GymListItem[]>([]);
   const [gymsCursor, setGymsCursor] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
@@ -121,10 +121,15 @@ export function AdminDashboard() {
     setError('');
     try {
       const [gymsRes, auditRes, plansRes] = await Promise.all([
-        platformApi<{ items: GymListItem[]; nextCursor?: string | null }>('gyms?limit=100'),
+        platformApi<{
+          items: GymListItem[];
+          counts?: { total: number; pending: number; active: number; suspended: number };
+          nextCursor?: string | null;
+        }>('gyms?limit=100'),
         platformApi<{ items: AuditItem[]; nextCursor?: string | null }>('audit?limit=100'),
         platformApi<{ versions?: PlanDraftVersion[] }>('plans')
       ]);
+      setCounts(gymsRes.counts ?? null);
       setGyms(gymsRes.items ?? []);
       setGymsCursor(gymsRes.nextCursor ?? null);
       setAuditLogs(auditRes.items ?? []);
@@ -175,6 +180,7 @@ export function AdminDashboard() {
     if (signedIn) {
       void refresh();
     } else {
+      setCounts(null);
       setGyms([]);
       setGymsCursor(null);
       setAuditLogs([]);
@@ -437,25 +443,17 @@ export function AdminDashboard() {
     }
   }
 
-  const kpis = useMemo(() => {
-    const pending = gyms.filter(
-      (g) => g.cachedBillingState === 'NO_PLAN' || g.cachedBillingState === 'PENDING_ACTIVATION'
-    ).length;
-    const active = gyms.filter(
-      (g) =>
-        (g.cachedBillingState === 'ACTIVE' || g.cachedBillingState === 'GRACE_PERIOD') &&
-        g.administrativeState === 'NONE'
-    ).length;
-    const suspended = gyms.filter((g) => g.administrativeState !== 'NONE').length;
-    return { total: gyms.length, pending, active, suspended };
-  }, [gyms]);
+  const kpis = counts ?? { total: '—', pending: '—', active: '—', suspended: '—' };
 
   const filteredGyms = useMemo(() => {
     const q = gymQuery.trim().toLowerCase();
     return gyms.filter((g) => {
       if (q && !g.name.toLowerCase().includes(q) && !g.id.toLowerCase().includes(q)) return false;
       if (gymFilter === 'Pending') {
-        return g.cachedBillingState === 'NO_PLAN' || g.cachedBillingState === 'PENDING_ACTIVATION';
+        return (
+          g.administrativeState === 'NONE' &&
+          (g.cachedBillingState === 'NO_PLAN' || g.cachedBillingState === 'PENDING_ACTIVATION')
+        );
       }
       if (gymFilter === 'Active') {
         return (
@@ -464,7 +462,7 @@ export function AdminDashboard() {
         );
       }
       if (gymFilter === 'Suspended') {
-        return g.administrativeState !== 'NONE';
+        return g.administrativeState === 'LOCKED' || g.administrativeState === 'SUSPENDED';
       }
       if (gymFilter === 'NO_PLAN' || gymFilter === 'GRACE_PERIOD') {
         return g.cachedBillingState === gymFilter;
@@ -842,35 +840,58 @@ export function AdminDashboard() {
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 p-1">
-                  {(['All', 'Pending', 'Active', 'Suspended', 'NO_PLAN', 'GRACE_PERIOD', 'ARCHIVED'] as const).map(
-                    (f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={() => setGymFilter(f)}
-                        className={`relative rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                          gymFilter === f
-                            ? 'text-white'
-                            : 'text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]'
-                        }`}
-                      >
-                        {gymFilter === f && (
-                          <motion.span
-                            layoutId="admin-gym-filter"
-                            className="absolute inset-0 rounded-lg bg-indigo-500"
-                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                          />
-                        )}
-                        <span className="relative z-10">{f}</span>
-                      </button>
-                    )
-                  )}
+                  {(
+                    [
+                      'All',
+                      'Pending',
+                      'Active',
+                      'Suspended',
+                      'NO_PLAN',
+                      'GRACE_PERIOD',
+                      'ARCHIVED'
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setGymFilter(f)}
+                      className={`relative rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                        gymFilter === f
+                          ? 'text-white'
+                          : 'text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]'
+                      }`}
+                    >
+                      {gymFilter === f && (
+                        <motion.span
+                          layoutId="admin-gym-filter"
+                          className="absolute inset-0 rounded-lg bg-indigo-500"
+                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        />
+                      )}
+                      <span className="relative z-10">{f}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
+              {gymsCursor && (
+                <div className="flex justify-center border-t border-[var(--dash-border)] p-4">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void loadMoreGyms()}
+                    className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface)] px-4 py-2 text-xs font-semibold text-[var(--dash-text)] hover:border-[var(--dash-border-hover)] disabled:opacity-50"
+                  >
+                    {busy ? 'Loading…' : 'Load more gyms'}
+                  </button>
+                </div>
+              )}
+
               {filteredGyms.length === 0 ? (
                 <div className="dash-card rounded-2xl p-10 text-center text-xs text-[var(--dash-text-muted)]">
-                  No gyms match your current search or filter.
+                  {gymsCursor
+                    ? 'No match in the loaded gyms. Load more to continue searching.'
+                    : 'No gyms match your current search or filter.'}
                 </div>
               ) : (
                 <>
@@ -1012,19 +1033,6 @@ export function AdminDashboard() {
                       </div>
                     ))}
                   </div>
-
-                  {gymsCursor && (
-                    <div className="flex justify-center border-t border-[var(--dash-border)] p-4">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void loadMoreGyms()}
-                        className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface)] px-4 py-2 text-xs font-semibold text-[var(--dash-text)] hover:border-[var(--dash-border-hover)] disabled:opacity-50"
-                      >
-                        {busy ? 'Loading…' : 'Load more gyms'}
-                      </button>
-                    </div>
-                  )}
                 </>
               )}
             </div>
@@ -1385,6 +1393,8 @@ export function AdminDashboard() {
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <select
+                    key={lastOfflinePaymentId}
+                    defaultValue={lastOfflinePaymentId ? 'OFFLINE_RECEIPT' : 'MANUAL_PILOT'}
                     name="source"
                     className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-solid)] px-3 py-2 text-xs text-[var(--dash-text)]"
                   >

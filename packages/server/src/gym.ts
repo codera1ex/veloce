@@ -123,6 +123,11 @@ export {
   assertPhase3RuntimeDisabled,
   readPhase3OnboardingConfig
 } from './phase3-runtime-config.js';
-export { privateGym, readPrivateGymMode, readLiveGymOperationsConfig } from './private-gym.js';
+export {
+  privateSelection,
+  privateGym,
+  readPrivateGymMode,
+  readLiveGymOperationsConfig
+} from './private-gym.js';
 export { createOnboardingRouter, type OnboardingHttpOptions } from './onboarding-http.js';
 export { getSyntheticSaasCatalog } from '@gym-erp/contracts';

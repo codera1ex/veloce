@@ -1,4 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash, randomUUID, randomBytes } from 'node:crypto';
 import {
   readPrivateGymMode,
   readLiveGymOperationsConfig,
@@ -13,6 +14,7 @@ import {
   createRecoveryHttpPort,
   readAssistanceAdapter,
   readMailboxDelivery,
+  privateSelection,
   getSyntheticSaasCatalog,
   type OnboardingHttpOptions
 } from '@gym-erp/server/gym';
@@ -106,12 +108,13 @@ async function main(): Promise<void> {
           (token) => identityService.digest('WORKFORCE', 'owner-reset', token)
         )
       : undefined;
+  const gymStore = privateGymStore(pool, liveGymOps.enabled && !staging);
   const operationsEnabled = staging || liveGymOps.enabled;
   const identity =
     settings && identityService
       ? {
           operations: operationsEnabled
-            ? privateGym(identityService, privateGymStore(pool), {
+            ? privateGym(identityService, gymStore, {
                 allowLiveOperations: liveGymOps.enabled
               })
             : undefined,
@@ -132,24 +135,27 @@ async function main(): Promise<void> {
   if (onboardingConfig.enabled && settings && identityService) {
     const onboardingSvcPassword = process.env.APP_ONBOARDING_SVC_PASSWORD;
     if (!onboardingSvcPassword) {
-      throw new Error('APP_ONBOARDING_SVC_PASSWORD is required when PHASE3_ONBOARDING_ENABLED is true');
+      throw new Error(
+        'APP_ONBOARDING_SVC_PASSWORD is required when PHASE3_ONBOARDING_ENABLED is true'
+      );
     }
     const onboardingUri = new URL(databaseUrl);
     onboardingUri.username = 'app_onboarding_svc';
     onboardingUri.password = onboardingSvcPassword;
     onboardingPool = createBoundedPool({ connectionString: onboardingUri.toString(), max: 5 });
     const onboardingPersistence = createOnboardingPersistence(onboardingPool);
-    const pendingDeliveries = new Map<string, string>();
+    const recipientContext = new AsyncLocalStorage<string>();
     const postgresOnboarding = createPostgresOnboarding(
       {
         consumeInitialActivation: (input) => onboardingPersistence.consumeInitialActivation(input),
         attemptActivationDelivery: (tenantId, intentRef, digest, deliver) =>
           onboardingPersistence.attemptActivationDelivery(tenantId, intentRef, digest, deliver),
+        deliveryComplete: (ref) => onboardingPersistence.deliveryComplete(ref),
         bootstrap: (fn, issue) => onboardingPersistence.bootstrap(fn, issue)
       },
       identityService,
       async (intentRef, token) => {
-        const recipient = pendingDeliveries.get(intentRef);
+        const recipient = recipientContext.getStore();
         if (!recipient) throw new Error('Activation recipient missing');
         if (mailbox) {
           await mailbox.deliverActivation(recipient, token, intentRef);
@@ -166,7 +172,9 @@ async function main(): Promise<void> {
           return;
         }
         throw new Error('Mailbox delivery unavailable');
-      }
+      },
+      liveGymOps.enabled && !staging ? privateSelection(gymStore) : undefined,
+      true
     );
 
     onboarding = {
@@ -203,19 +211,33 @@ async function main(): Promise<void> {
         const fingerprint = createHash('sha256')
           .update(JSON.stringify({ displayName, email }))
           .digest('hex');
-        pendingDeliveries.set(intentRef, email);
-        try {
-          return await postgresOnboarding.application.bootstrap({
+        return recipientContext.run(email, () =>
+          postgresOnboarding.application.bootstrap({
             requestRef,
             fingerprint,
             kind: 'SELF_SIGNUP',
             intentRef,
             displayName,
             ownerEmail: email
-          });
-        } finally {
-          pendingDeliveries.delete(intentRef);
-        }
+          })
+        );
+      },
+      resend: async (input, ip) => {
+        const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+        if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+          throw Error('Invalid email');
+        await identityService.recoveryBudget('WORKFORCE', ip, 'signup:' + email);
+        if (!mailbox) throw Error('Mailbox delivery unavailable');
+        const token = randomBytes(32).toString('base64url');
+        const digest = identityService.digest('WORKFORCE', 'owner-initial-activation', token);
+        const row = await onboardingPersistence.reissue(email, digest);
+        if (row)
+          await onboardingPersistence.attemptActivationDelivery(
+            row.tenant,
+            row.intent,
+            digest,
+            () => mailbox.deliverActivation(email, token, randomUUID())
+          );
       },
       activate: async (input, ip) => {
         const proof = typeof input.proof === 'string' ? input.proof : '';
@@ -228,7 +250,12 @@ async function main(): Promise<void> {
         const ok = await postgresOnboarding.complete(proof, password);
         if (!ok) throw new Error('Invalid activation proof');
       },
-      listPlans: async () => getSyntheticSaasCatalog(),
+      listPlans: async () =>
+        syntheticCatalog === 'true' ? getSyntheticSaasCatalog() : { plans: [] },
+      approvedOffer: async (access) => {
+        if (!liveGymOps.enabled || staging) throw Error('Plan selection unavailable');
+        return gymStore.offer(identityService.digest('WORKFORCE', 'access', access));
+      },
       selectPlan: async (accessToken, input) => {
         const planVersionId = typeof input.planVersionId === 'string' ? input.planVersionId : '';
         if (!planVersionId) throw new Error('Invalid plan selection');

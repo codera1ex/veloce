@@ -22,6 +22,7 @@ export async function refreshSession():Promise<boolean>{
 export function useAuthSession(){
  const [signedIn,setSignedIn]=useState(false), [checking,setChecking]=useState(true), [unavailable,setUnavailable]=useState(false);
  const [operations,setOperations]=useState(false);
+ const [needsPlan,setNeedsPlan]=useState(false);
  const [website,setWebsite]=useState(false);
  const generation=useRef(0), active=useRef<AbortController|null>(null);
  const clear=useCallback(()=>{generation.current++;active.current?.abort();active.current=null;setSignedIn(false);setOperations(false);setChecking(false);setUnavailable(false)},[]);
@@ -38,7 +39,7 @@ export function useAuthSession(){
    }
    if(!r.ok){if(serial===generation.current&&document.visibilityState==='visible'&&r.status!==401&&r.status!==403)setUnavailable(true);return;}
    const x:unknown=await r.json();
-   if(serial===generation.current&&document.visibilityState==='visible'&&typeof x==='object'&&x!==null&&'authenticated' in x&&x.authenticated===true&&'role' in x&&(x.role==='OWNER'||x.role==='STAFF')){setWebsite('privateWebsite' in x&&x.privateWebsite===true&&x.role==='OWNER'&&'billingStatus' in x&&x.billingStatus==='NO_PLAN');setOperations('operations'in x&&x.operations===true);setSignedIn(true);}
+   if(serial===generation.current&&document.visibilityState==='visible'&&typeof x==='object'&&x!==null&&'authenticated' in x&&x.authenticated===true&&'role' in x&&(x.role==='OWNER'||x.role==='STAFF')){setNeedsPlan(x.role==='OWNER' && 'billingStatus' in x && x.billingStatus==='NO_PLAN' && !('privateWebsite' in x));setWebsite('privateWebsite' in x&&x.privateWebsite===true&&x.role==='OWNER'&&'billingStatus' in x&&x.billingStatus==='NO_PLAN');setOperations('operations'in x&&x.operations===true);setSignedIn(true);}
   }catch{if(serial===generation.current&&document.visibilityState==='visible')setUnavailable(true);}finally{if(serial===generation.current)setChecking(false);}
  },[]);
  useEffect(()=>{
@@ -55,5 +56,5 @@ export function useAuthSession(){
    await revalidate();return r.ok;
   }catch{await revalidate();return false;}
  }
- return {website,operations,signedIn,checking,unavailable,revalidate,logout};
+ return {needsPlan,website,operations,signedIn,checking,unavailable,revalidate,logout};
 }

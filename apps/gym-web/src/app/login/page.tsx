@@ -4,7 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Eye, EyeOff, Loader2, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { PrivateEntry } from '../register/registration';
+import { ApprovedOffer } from './approved-offer';
+
 import { PrivatePlan } from './private-plan';
 import { useAuthSession } from './use-auth-session';
 
@@ -19,7 +20,7 @@ export default function GymLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const { website, operations, signedIn, checking, unavailable, revalidate, logout } =
+  const { needsPlan, website, operations, signedIn, checking, unavailable, revalidate, logout } =
     useAuthSession();
   const [message, setMessage] = useState('');
   const [workspaceCleared, setWorkspaceCleared] = useState(false);
@@ -76,7 +77,7 @@ export default function GymLoginPage() {
 
   // Only retain a generic notice, never draft values, identity or proof.
   useEffect(() => {
-    if (!signedIn || !operations) return;
+    if (!signedIn || !operations || needsPlan) return;
     router.replace(nextPath ?? '/dashboard');
     const note = () => setWorkspaceCleared(true);
     const visibility = () => {
@@ -92,7 +93,7 @@ export default function GymLoginPage() {
       window.removeEventListener('pageshow', note);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [signedIn, operations, nextPath, router]);
+  }, [signedIn, operations, needsPlan, nextPath, router]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -270,7 +271,9 @@ export default function GymLoginPage() {
         )}
 
         {signedIn ? (
-          operations ? (
+          operations && needsPlan ? (
+            <ApprovedOffer />
+          ) : operations ? (
             <div className="mt-5 space-y-3">
               {website && <PrivatePlan />}
               <p
@@ -477,25 +480,30 @@ export default function GymLoginPage() {
 
         {!signedIn && (
           <div className="mt-4 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/40 px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--dash-text-muted)]">
-            Gym members sign in exclusively through the <strong>ExGYM Android app</strong>.
-            Platform administrators should use the dedicated Admin Portal.
+            Gym members sign in exclusively through the <strong>ExGYM Android app</strong>. Platform
+            administrators should use the dedicated Admin Portal.
           </div>
         )}
-        {!signedIn && <PrivateEntry link />}
 
         <nav
           aria-label="Account links"
           className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--dash-border)] pt-4 text-xs font-medium"
         >
-          {!signedIn && realm === 'owner' && !website && (
+          {!signedIn && realm === 'owner' && (
             <a href="/register" className="text-[var(--dash-accent)] hover:opacity-80">
               Create gym account
             </a>
           )}
-          <a href="/reset-password" className="text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]">
+          <a
+            href="/reset-password"
+            className="text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]"
+          >
             Owner forgot password
           </a>
-          <a href="/recover" className="text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]">
+          <a
+            href="/recover"
+            className="text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]"
+          >
             Account setup and recovery
           </a>
           <a href="/" className="text-[var(--dash-text-subtle)] hover:text-[var(--dash-text)]">

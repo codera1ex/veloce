@@ -97,7 +97,9 @@ function memberStatus(
       dateRange: `${active.start} → ${active.end}`
     };
   }
-  const scheduled = m.terms.find((t) => t.status === 'SCHEDULED' || t.status === 'PENDING');
+  const scheduled = m.terms.find(
+    (t) => t.status === 'SCHEDULED' || t.status === 'PENDING' || t.status === 'PENDING_ACTIVATION'
+  );
   if (scheduled) {
     return {
       label: scheduled.status === 'SCHEDULED' ? 'SCHEDULED' : 'PENDING',
@@ -290,6 +292,26 @@ export function MembersSection({
     }
   }
 
+  async function confirmTerm(m: MemberRecord) {
+    const membership = m.terms.at(-1)?.membershipId;
+    if (
+      !membership ||
+      busy ||
+      !window.confirm('Confirm membership for ' + m.name + '? This does not record a payment.')
+    )
+      return;
+    setBusy(true);
+    try {
+      await gymApi('operations', { op: 'confirm', membership });
+      await onRefresh();
+      setToast('Membership confirmed.');
+    } catch {
+      setToast('Confirmation failed. Refresh and check membership status.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleAssignOrRenew(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!renewMember) return;
@@ -303,7 +325,9 @@ export function MembersSection({
       ? 'INITIAL'
       : last.status === 'ACTIVE'
         ? 'EARLY_RENEWAL'
-        : renewMember.terms.every((t) => t.status === 'EXPIRED')
+        : renewMember.terms.every(
+              (t) => t.status === 'EXPIRED' || (view.live && t.status === 'LAPSED_UNACTIVATED')
+            )
           ? 'LATE_RENEWAL'
           : 'INITIAL';
     setBusy(true);
@@ -376,10 +400,34 @@ export function MembersSection({
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {(
           [
-            { label: 'Total Members', value: counts.total, target: 'All' as FilterKind, tone: 'text-[var(--dash-text)]', icon: Users },
-            { label: 'Active', value: counts.active, target: 'Active' as FilterKind, tone: 'text-[var(--dash-accent)]', icon: CheckCircle2 },
-            { label: 'Expiring Soon (7D)', value: counts.expiring, target: 'Expiring Soon' as FilterKind, tone: 'text-[var(--dash-amber)]', icon: Clock },
-            { label: 'Expired / Unassigned', value: counts.expiredOrUnassigned, target: 'Expired' as FilterKind, tone: 'text-[var(--dash-rose)]', icon: RefreshCw }
+            {
+              label: 'Total Members',
+              value: counts.total,
+              target: 'All' as FilterKind,
+              tone: 'text-[var(--dash-text)]',
+              icon: Users
+            },
+            {
+              label: 'Active',
+              value: counts.active,
+              target: 'Active' as FilterKind,
+              tone: 'text-[var(--dash-accent)]',
+              icon: CheckCircle2
+            },
+            {
+              label: 'Expiring Soon (7D)',
+              value: counts.expiring,
+              target: 'Expiring Soon' as FilterKind,
+              tone: 'text-[var(--dash-amber)]',
+              icon: Clock
+            },
+            {
+              label: 'Expired / Unassigned',
+              value: counts.expiredOrUnassigned,
+              target: 'Expired' as FilterKind,
+              tone: 'text-[var(--dash-rose)]',
+              icon: RefreshCw
+            }
           ] as const
         ).map((kpi) => {
           const Icon = kpi.icon;
@@ -563,27 +611,42 @@ export function MembersSection({
                           </span>
                         </td>
                         <td className="px-4 py-3.5">
-                          <p className="dash-tabular text-[var(--dash-text-muted)]">{st.dateRange}</p>
+                          <p className="dash-tabular text-[var(--dash-text-muted)]">
+                            {st.dateRange}
+                          </p>
                           <p className="dash-tabular mt-0.5 font-semibold text-[var(--dash-text)]">
                             {st.countdown}
                           </p>
                         </td>
                         <td className="px-5 py-3.5 text-right">
                           <div className="inline-flex items-center justify-end gap-1.5">
-                            {!m.archived && canRenew && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setError('');
-                                  setSelectedPlanId(activePlans[0]?.id ?? '');
-                                  setDueDate(view.today);
-                                  setRenewMember(m);
-                                }}
-                                className="rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--dash-accent)] transition hover:bg-emerald-500/25"
-                              >
-                                {m.terms.length > 0 ? 'Renew' : 'Assign'}
-                              </button>
-                            )}
+                            {!m.archived &&
+                              canRenew &&
+                              (view.live && m.terms.at(-1)?.status === 'PENDING_ACTIVATION' ? (
+                                isOwner && (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    className="rounded-lg border px-3 py-2"
+                                    onClick={() => void confirmTerm(m)}
+                                  >
+                                    Confirm membership
+                                  </button>
+                                )
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setError('');
+                                    setSelectedPlanId(activePlans[0]?.id ?? '');
+                                    setDueDate(view.today);
+                                    setRenewMember(m);
+                                  }}
+                                  className="rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--dash-accent)] transition hover:bg-emerald-500/25"
+                                >
+                                  {m.terms.length > 0 ? 'Renew' : 'Assign'}
+                                </button>
+                              ))}
                             {!m.archived && canEdit && (
                               <button
                                 type="button"
@@ -641,7 +704,9 @@ export function MembersSection({
                         </p>
                       </div>
                     </div>
-                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${st.badgeClass}`}>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${st.badgeClass}`}
+                    >
                       {st.label}
                     </span>
                   </div>
@@ -651,20 +716,33 @@ export function MembersSection({
                       <p className="dash-tabular text-[var(--dash-text-muted)]">{st.countdown}</p>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {!m.archived && canRenew && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setError('');
-                            setSelectedPlanId(activePlans[0]?.id ?? '');
-                            setDueDate(view.today);
-                            setRenewMember(m);
-                          }}
-                          className="rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-[var(--dash-accent)]"
-                        >
-                          {m.terms.length > 0 ? 'Renew' : 'Assign'}
-                        </button>
-                      )}
+                      {!m.archived &&
+                        canRenew &&
+                        (view.live && m.terms.at(-1)?.status === 'PENDING_ACTIVATION' ? (
+                          isOwner && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className="rounded-lg border px-3 py-2"
+                              onClick={() => void confirmTerm(m)}
+                            >
+                              Confirm membership
+                            </button>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setError('');
+                              setSelectedPlanId(activePlans[0]?.id ?? '');
+                              setDueDate(view.today);
+                              setRenewMember(m);
+                            }}
+                            className="rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-[var(--dash-accent)]"
+                          >
+                            {m.terms.length > 0 ? 'Renew' : 'Assign'}
+                          </button>
+                        ))}
                       {!m.archived && canEdit && (
                         <button
                           type="button"

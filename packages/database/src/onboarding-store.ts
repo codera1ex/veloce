@@ -169,6 +169,24 @@ type Issue = (
 /** Each bootstrap gets its own intent binding and post-commit delivery closure. */
 export function createOnboardingPersistence(pool: Pool, contact?: Readonly<{phone:string;address:string}>) {
   return {
+    async deliveryComplete(ref: string) {
+      return scoped(pool, async (client) => {
+        await client.query("SELECT set_config('app.wf01_intent',$1,true)", [ref]);
+        return (
+          (await client.query('SELECT wf01.delivery_complete($1) AS ok', [ref])).rows[0]?.ok ===
+          true
+        );
+      });
+    },
+    async reissue(email: string, digest: string) {
+      return scoped(pool, async (client) => {
+        const r = await client.query<{ tenant: string; intent: string }>(
+          'SELECT * FROM wf01.reissue($1,$2)',
+          [email, digest]
+        );
+        return r.rows[0];
+      });
+    },
     async attemptActivationDelivery(
       tenantId: string,
       intentRef: string,

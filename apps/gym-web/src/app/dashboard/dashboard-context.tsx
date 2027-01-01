@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useAuthSession } from '../login/use-auth-session';
 import { gymApi, type FinanceReport, type OperationsView } from './api';
 
@@ -69,6 +62,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     try {
       const nextView = await gymApi<OperationsView>('operations', { op: 'read' });
       setView(nextView);
+      if (nextView.readOnly || nextView.role !== 'OWNER') setReport(null);
       if (nextView.role === 'OWNER' && !nextView.readOnly) {
         try {
           const staffRes = await gymApi<{ staff: OperationsView['staff'] }>('staff');
@@ -78,7 +72,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           setError('Unable to load staff directory.');
         }
       }
-      if (!nextView.readOnly) {
+      if (!nextView.readOnly && nextView.role === 'OWNER') {
         try {
           const nextReport = await gymApi<FinanceReport>('operations', { op: 'report' });
           setReport(nextReport);
@@ -87,6 +81,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch {
+      setReport(null);
       setError('Unable to load gym operations. Please verify your session.');
     } finally {
       setLoading(false);

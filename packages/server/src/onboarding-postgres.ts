@@ -1,5 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { OnboardingApplication, type BootstrapTransaction, type OnboardingTransactions } from './onboarding.js';
+import {
+  OnboardingApplication,
+  type BootstrapTransaction,
+  type OnboardingTransactions
+} from './onboarding.js';
 import type { IdentityService } from './identity-auth.js';
 import {
   activationForDelivery,
@@ -10,6 +14,7 @@ import {
 
 type Stage = OwnerActivationStorePort['stageInitialActivation'];
 interface Persistence extends Pick<OwnerActivationStorePort, 'consumeInitialActivation'> {
+  deliveryComplete?(intentRef: string): Promise<boolean>;
   attemptActivationDelivery(
     tenantId: string,
     intentRef: string,
@@ -30,7 +35,8 @@ export function createPostgresOnboarding(
   db: Persistence,
   identity: Pick<IdentityService, 'digest' | 'recoveryPassword'>,
   deliver: (intentRef: string, token: string) => Promise<void>,
-  selection?: Pick<OnboardingTransactions, 'selection'>
+  selection?: Pick<OnboardingTransactions, 'selection'>,
+  requireDelivery = false
 ) {
   const staging = new AsyncLocalStorage<Stage>();
   const issuer = createOwnerActivationIssuer(
@@ -54,13 +60,18 @@ export function createPostgresOnboarding(
     );
   }
   const application = new OnboardingApplication({
-    async bootstrap(fn) {
+    async bootstrap(fn, replayRef) {
       let delivery: OwnerActivationIssueInput | undefined;
       const receipt = await db.bootstrap(fn, async (input, stage) => {
         await staging.run(stage, () => issuer.issue(input));
         delivery = input;
       });
-      if (delivery) await retryPendingActivationDelivery(delivery.tenantId, delivery.intentRef);
+      if (delivery) {
+        const outcome = await retryPendingActivationDelivery(delivery.tenantId, delivery.intentRef);
+        if (outcome !== 'DELIVERED' && requireDelivery) throw Error('Activation delivery pending');
+      } else if (requireDelivery && (!replayRef || !(await db.deliveryComplete?.(replayRef)))) {
+        throw Error('Activation delivery pending');
+      }
       return receipt;
     },
     async selection(fn) {

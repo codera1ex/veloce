@@ -3,7 +3,7 @@ export type GymSnapshot=Readonly<{id:string;name:string;cachedBillingState:strin
 export type GymListItem=Pick<GymSnapshot,'id'|'name'|'cachedBillingState'|'administrativeState'|'subscriptionId'>;
 export interface AdminProductTransaction {
  authorizeCurrentAdmin():Promise<{actorId:string}>;
- listGyms(after:string|null,limit:number):Promise<{items:GymListItem[];nextCursor:string|null}>;
+ listGyms(after:string|null,limit:number):Promise<{items:GymListItem[];counts?:{total:number;pending:number;active:number;suspended:number};nextCursor:string|null}>;
  readGymSnapshot(tenantId:string):Promise<(GymSnapshot & Readonly<{asOf:string;periods:readonly EntitlementInterval[]}>)|null>;
  listAudit(after:string|null,limit:number):Promise<{items:ReadonlyArray<{id:string;actorId:string;action:string;targetTenantId:string|null;createdAt:string}>;nextCursor:string|null}>;
  appendReadAudit(input:{actorId:string;endpoint:'API-013'|'API-023';event:'EVT-014';correlationId:string}):Promise<void>;

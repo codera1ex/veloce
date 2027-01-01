@@ -63,6 +63,7 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
   } | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<StaffRecord | null>(null);
   const [busy, setBusy] = useState(false);
+  const [warning, setWarning] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -154,7 +155,7 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
         setSetupCode({ username, code: res.code, requestRef: res.requestRef ?? '' });
       }
       if (permWarning) {
-        setError(
+        setWarning(
           'Staff account created, but initial permissions could not be applied. Update them from the directory.'
         );
       } else {
@@ -228,6 +229,14 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
         )}
       </AnimatePresence>
 
+      {warning && (
+        <div className="rounded-xl border border-amber-500 p-4 text-sm" role="alert">
+          {warning}{' '}
+          <button className="underline" onClick={() => setWarning('')}>
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* One-Time Setup Code Banner */}
       <AnimatePresence>
         {setupCode && (
@@ -248,7 +257,8 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
                 </p>
                 {setupCode.requestRef && (
                   <p className="dash-tabular mt-1 font-mono text-[11px] text-[var(--dash-text-muted)]">
-                    Request Ref: <span className="text-[var(--dash-text)]">{setupCode.requestRef}</span>
+                    Request Ref:{' '}
+                    <span className="text-[var(--dash-text)]">{setupCode.requestRef}</span>
                   </p>
                 )}
               </div>

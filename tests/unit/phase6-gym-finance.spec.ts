@@ -1,4 +1,3 @@
-import {describe,expect,test} from '@jest/globals';
 import {emptySyntheticGymFinance,stageSyntheticGymFinance,projectSyntheticGymFinance,formatGymPaise,sumGymPaise,MAX_GYM_AMOUNT_PAISE,MAX_GYM_AGGREGATE_PAISE} from '@gym-erp/contracts';
 import type {GymFinanceEvent,SyntheticGymFinanceState} from '@gym-erp/contracts';
 const charge:GymFinanceEvent={kind:'CHARGE',ref:'c1',memberRef:'member-a',membershipRef:'m1',date:'2027-01-01',recordedAt:'2027-01-01T00:00:00.000Z',amountPaise:'10000',priceSnapshotPaise:'10000',dueDate:'2027-01-15'};
