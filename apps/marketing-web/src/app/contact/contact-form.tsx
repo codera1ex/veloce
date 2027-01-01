@@ -2,8 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 
-export const FITMANTRA_WHATSAPP_DISPLAY = '+91 98765 43210';
-export const FITMANTRA_WHATSAPP_E164 = '919876543210';
+export const FITMANTRA_WHATSAPP_E164 = '';
+export const FITMANTRA_WHATSAPP_DISPLAY = '';
 export const FITMANTRA_SUPPORT_EMAIL = 'kshitijshresth2008@gmail.com';
 export const FITMANTRA_DEMO_HOURS = 'Mon–Sat, 10:00 AM – 7:00 PM IST';
 
@@ -41,8 +41,9 @@ export function ContactForm() {
       setError('Please complete all required fields.');
       return;
     }
-    if (!/^[+\d][\d\s-]{8,16}$/.test(draft.whatsapp)) {
-      setError('Enter a valid WhatsApp number (e.g. +91 98765 43210).');
+    const normalizedWhatsapp = draft.whatsapp.replace(/[\s-]/g, '');
+    if (!/^\+?[1-9]\d{9,14}$/.test(normalizedWhatsapp)) {
+      setError('Enter a valid WhatsApp number (10–15 digits, e.g. +91 98765 43210).');
       return;
     }
     setError('');
@@ -62,9 +63,9 @@ export function ContactForm() {
       `FitMantra Demo Inquiry — ${submitted.gymName}`
     )}&body=${encodeURIComponent(summaryText)}`;
 
-    const whatsappHref = `https://wa.me/${FITMANTRA_WHATSAPP_E164}?text=${encodeURIComponent(
-      summaryText
-    )}`;
+    const whatsappHref = FITMANTRA_WHATSAPP_E164
+      ? `https://wa.me/${FITMANTRA_WHATSAPP_E164}?text=${encodeURIComponent(summaryText)}`
+      : null;
 
     return (
       <div
@@ -79,7 +80,7 @@ export function ContactForm() {
         </h3>
         <p className="mt-2 text-sm leading-6 text-slate-700">
           Your demo request for <strong>{submitted.gymName}</strong> ({submitted.city}) is prepared.
-          Send it directly via email or WhatsApp below:
+          Send it directly below:
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <a
@@ -88,14 +89,16 @@ export function ContactForm() {
           >
             Send via Email
           </a>
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`inline-flex min-h-11 items-center rounded-lg border border-slate-400 bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-slate-50 ${focus}`}
-          >
-            Send via WhatsApp
-          </a>
+          {whatsappHref && (
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex min-h-11 items-center rounded-lg border border-slate-400 bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-slate-50 ${focus}`}
+            >
+              Send via WhatsApp
+            </a>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -165,10 +168,14 @@ export function ContactForm() {
       </div>
 
       <label className="block text-sm font-medium text-slate-800">
-        Message / Query
+        <span className="flex items-center justify-between">
+          <span>Message / Query</span>
+          <span className="text-xs font-normal text-slate-500">{message.length}/1000</span>
+        </span>
         <textarea
           required
           rows={4}
+          maxLength={1000}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Tell us about your gym, active member count, or when you'd like a live FitMantra demo."

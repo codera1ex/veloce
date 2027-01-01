@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://fitmantra.in'),
   title: 'FitMantra — Multi-Tenant Gym Management SaaS',
   description:
     'Manage gym memberships, partial payments, dues, and staff permissions from one dedicated FitMantra portal.',

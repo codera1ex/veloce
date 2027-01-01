@@ -1,5 +1,8 @@
+import Link from 'next/link';
 import { readPublicWebOrigins } from '@gym-erp/config';
 import { PricingSection } from './pricing-section';
+
+export const dynamic = 'force-dynamic';
 
 export default function MarketingHomePage() {
   const origins = readPublicWebOrigins({ GYM_WEB_ORIGIN: process.env.NEXT_PUBLIC_GYM_ORIGIN });
@@ -16,17 +19,17 @@ export default function MarketingHomePage() {
           <p className="mt-1 text-sm text-slate-700">Multi-tenant Gym Management SaaS</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <a
+          <Link
             href="/contact"
             className={`inline-flex min-h-11 items-center rounded-lg px-3 py-2 font-semibold text-slate-700 hover:text-slate-950 ${focus}`}
           >
             Contact
-          </a>
+          </Link>
           <a
             href={origins.gymWebOrigin}
             className={`inline-flex min-h-11 w-fit items-center rounded-lg border border-slate-400 bg-white px-4 py-2 font-semibold text-slate-950 ${focus}`}
           >
-            Gym Portal Shell
+            Gym Login
           </a>
         </div>
       </header>
@@ -118,9 +121,9 @@ export default function MarketingHomePage() {
             <a href="#pricing" className={`hover:text-slate-950 ${focus}`}>
               Pricing
             </a>
-            <a href="/contact" className={`hover:text-slate-950 ${focus}`}>
+            <Link href="/contact" className={`hover:text-slate-950 ${focus}`}>
               Contact
-            </a>
+            </Link>
             <a href={loginHref} className={`hover:text-slate-950 ${focus}`}>
               Login
             </a>
