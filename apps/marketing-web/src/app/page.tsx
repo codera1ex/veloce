@@ -46,7 +46,7 @@ export default function MarketingHomePage() {
               href={registerHref}
               className={`inline-flex min-h-11 items-center rounded-lg bg-teal-800 px-5 py-3 font-semibold text-white hover:bg-teal-900 ${focus}`}
             >
-              Start Free Pilot
+              Join Private Pilot
             </a>
             <a
               href="#pricing"
@@ -55,6 +55,9 @@ export default function MarketingHomePage() {
               Explore Plans
             </a>
           </div>
+          <p className="mt-3 text-sm text-slate-600">
+            Invite-only private pilot for approved gyms.
+          </p>
         </div>
 
         <aside
@@ -114,7 +117,7 @@ export default function MarketingHomePage() {
               href={registerHref}
               className={`font-semibold text-teal-800 hover:text-teal-950 ${focus}`}
             >
-              Start Free Pilot
+              Join Private Pilot
             </a>
             <a href="#legal-notice" className={`text-slate-600 hover:text-slate-950 ${focus}`}>
               Privacy Policy (Pending)

@@ -72,7 +72,8 @@ export function PricingSection({ registerHref }: { registerHref: string }) {
             Plans for every gym
           </h2>
           <p className="mt-3 max-w-2xl leading-7 text-slate-700">
-            Start with a free pilot. Switch between monthly and annual billing anytime.
+            Join the private pilot (invite-only). Switch between monthly and annual billing
+            anytime.
           </p>
         </div>
 
@@ -164,7 +165,7 @@ export function PricingSection({ registerHref }: { registerHref: string }) {
                     : 'border border-slate-400 bg-white text-slate-950 hover:bg-slate-50'
                 }`}
               >
-                Start Free Pilot
+                Join Private Pilot
               </a>
             </article>
           );

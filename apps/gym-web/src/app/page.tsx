@@ -1,5 +1,4 @@
 import type { RuntimeAudience } from '@gym-erp/contracts';
-import { PRIVATE_NO_STORE_CACHE_CONTROL } from '@gym-erp/config';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +12,8 @@ const previewGroups=[
 
 export default function GymHomePage() {
   return (
-    <div className="mx-auto max-w-4xl px-5 py-10 sm:px-8 sm:py-16">
+    <div className="min-h-screen bg-white text-slate-950">
+      <div className="mx-auto max-w-4xl px-5 py-10 sm:px-8 sm:py-16">
       <header className="border-b border-slate-200 pb-6">
         <p className="text-sm font-semibold uppercase tracking-wide text-slate-600">
           {AUDIENCE} · Development preview
@@ -35,10 +35,8 @@ export default function GymHomePage() {
             <ul className="mt-3 space-y-1">{group.routes.map(route=><li key={route.href}><a href={route.href} className="flex min-h-11 items-center rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2">{route.label}</a></li>)}</ul>
           </section>)}
         </nav>
-        <p className="text-xs text-slate-500" data-testid="cache-policy">
-          Private response policy: {PRIVATE_NO_STORE_CACHE_CONTROL}
-        </p>
       </main>
+      </div>
     </div>
   );
 }

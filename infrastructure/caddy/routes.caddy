@@ -1,24 +1,33 @@
 (marketing_routes) {
+	request_body {
+		max_size 1MB
+	}
 	header {
-		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-		Referrer-Policy "strict-origin-when-cross-origin"
+		>X-Content-Type-Options "nosniff"
+		>X-Frame-Options "DENY"
+		>Referrer-Policy "strict-origin-when-cross-origin"
+		>Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server
 	}
 	@privateHealth path /api/v1/health*
 	respond @privateHealth 404
 	reverse_proxy {$PH1_MARKETING_UPSTREAM:marketing-web:3000} {
 		header_up -Forwarded
-        header_up -X-Forwarded-Host
-        header_up -X-Real-IP
+		header_up -X-Forwarded-Host
+		header_up -X-Real-IP
+		header_up X-Forwarded-For {remote_host}
 	}
 }
 
 (admin_routes) {
+	request_body {
+		max_size 1MB
+	}
 	header {
-		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-		Referrer-Policy "no-referrer"
+		>X-Content-Type-Options "nosniff"
+		>X-Frame-Options "DENY"
+		>Referrer-Policy "no-referrer"
+		>Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		>Cache-Control "private, no-store, max-age=0, must-revalidate"
 		-Server
 	}
@@ -28,42 +37,53 @@
 	handle /api/v1/* {
 		reverse_proxy {$PH1_ADMIN_API_UPSTREAM:admin-api:4001} {
 			header_up -Forwarded
-        header_up -X-Forwarded-Host
-        header_up -X-Real-IP
+			header_up -X-Forwarded-Host
+			header_up -X-Real-IP
+			header_up X-Forwarded-For {remote_host}
 		}
 	}
 	handle {
 		reverse_proxy {$PH1_ADMIN_WEB_UPSTREAM:admin-web:3001} {
 			header_up -Forwarded
-        header_up -X-Forwarded-Host
-        header_up -X-Real-IP
+			header_up -X-Forwarded-Host
+			header_up -X-Real-IP
+			header_up X-Forwarded-For {remote_host}
 		}
 	}
 }
 
 (gym_routes) {
+	request_body {
+		max_size 1MB
+	}
 	header {
-		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		>Cache-Control "private, no-store, max-age=0, must-revalidate"
+		>X-Content-Type-Options "nosniff"
+		>X-Frame-Options "DENY"
+		>Referrer-Policy "no-referrer"
+		>Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server
 	}
+	@notStatic {
+		not path /_next/static/*
+	}
+	header @notStatic >Cache-Control "private, no-store, max-age=0, must-revalidate"
 	handle /api/v1/health* {
 		respond 404
 	}
 	handle /api/v1/* {
 		reverse_proxy {$PH1_GYM_API_UPSTREAM:api:4002} {
 			header_up -Forwarded
-        header_up -X-Forwarded-Host
-        header_up -X-Real-IP
+			header_up -X-Forwarded-Host
+			header_up -X-Real-IP
+			header_up X-Forwarded-For {remote_host}
 		}
 	}
 	handle {
 		reverse_proxy {$PH1_GYM_WEB_UPSTREAM:gym-web:3002} {
 			header_up -Forwarded
-        header_up -X-Forwarded-Host
-        header_up -X-Real-IP
+			header_up -X-Forwarded-Host
+			header_up -X-Real-IP
+			header_up X-Forwarded-For {remote_host}
 		}
 	}
 }

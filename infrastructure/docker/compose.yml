@@ -178,6 +178,7 @@ services:
     networks:
       - edge_net
     mem_limit: 600m
+    pids_limit: 256
 
   caddy:
     image: caddy:2-alpine
@@ -197,4 +198,5 @@ services:
       - api
     networks:
       - edge_net
-    mem_limit: 50m
+    mem_limit: 256m
+    pids_limit: 256
