@@ -1,6 +1,7 @@
 'use client';
 
 import { formatInrFromPaise, parsePaiseString } from '@gym-erp/validation';
+import { refreshSession } from '../login/use-auth-session';
 
 export type PlanTerm = {
   id: string;
@@ -124,20 +125,25 @@ export async function gymApi<T = Record<string, unknown>>(
   body?: Record<string, unknown>,
   method = body ? 'POST' : 'GET'
 ): Promise<T> {
-  const response = await fetch('/api/v1/gym/' + path, {
-    method,
-    cache: 'no-store',
-    credentials: 'same-origin',
-    redirect: 'error',
-    headers: body
-      ? {
-          'content-type': 'application/json',
-          'x-exgym-request': '1',
-          'x-csrf-token': getCsrfToken()
-        }
-      : {},
-    body: body ? JSON.stringify(body) : undefined
-  });
+  const send = () =>
+    fetch('/api/v1/gym/' + path, {
+      method,
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
+      headers: body
+        ? {
+            'content-type': 'application/json',
+            'x-exgym-request': '1',
+            'x-csrf-token': getCsrfToken()
+          }
+        : {},
+      body: body ? JSON.stringify(body) : undefined
+    });
+  let response = await send();
+  if (response.status === 401 && (await refreshSession())) {
+    response = await send();
+  }
   if (!response.ok) {
     throw new Error(String(response.status));
   }

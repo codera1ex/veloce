@@ -260,9 +260,12 @@ export function validGymCommand(c: Command) {
 }
 export function privateGym(
   identity: IdentityService,
-  store: { operate(ref: string, c: Command): Promise<unknown> }
+  store: { operate(ref: string, c: Command): Promise<unknown> },
+  opts?: { allowLiveOperations?: boolean }
 ) {
-  if (process.env.NODE_ENV === 'production') throw Error('Private staging only');
+  if (process.env.NODE_ENV === 'production' && !opts?.allowLiveOperations) {
+    throw Error('Private staging only');
+  }
   return async (token: string, input: Command) => {
     const cmd = { ...input };
     if (!validGymCommand(cmd)) throw new IdentityRejected(400, 'INVALID_INPUT');

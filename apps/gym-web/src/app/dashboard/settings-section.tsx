@@ -29,6 +29,7 @@ export function SettingsSection({ view }: SettingsSectionProps) {
   const { theme, toggleTheme, logout } = useDashboard();
   const [tab, setTab] = useState<SettingsTab>('profile');
   const [toast, setToast] = useState('');
+  const [signOutError, setSignOutError] = useState('');
 
   useEffect(() => {
     if (!toast) return;
@@ -57,8 +58,12 @@ export function SettingsSection({ view }: SettingsSectionProps) {
   }
 
   async function handleSignOut() {
-    await logout();
-    router.replace('/login');
+    setSignOutError('');
+    if (await logout()) {
+      router.replace('/login');
+    } else {
+      setSignOutError('Sign out could not be completed. Please retry.');
+    }
   }
 
   const tabs: { id: SettingsTab; label: string; icon: typeof Building2 }[] = [
@@ -297,6 +302,14 @@ export function SettingsSection({ view }: SettingsSectionProps) {
           </dl>
 
           <div className="mt-5 border-t border-[var(--dash-border)] pt-4">
+            {signOutError && (
+              <p
+                role="alert"
+                className="mb-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-[var(--dash-rose)]"
+              >
+                {signOutError}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => void handleSignOut()}

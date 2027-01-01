@@ -91,6 +91,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (signedIn && operations) {
       void refresh();
+    } else {
+      setView(null);
+      setReport(null);
+      setError('');
     }
   }, [signedIn, operations, refresh]);
 

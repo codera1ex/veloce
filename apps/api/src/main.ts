@@ -111,7 +111,9 @@ async function main(): Promise<void> {
     settings && identityService
       ? {
           operations: operationsEnabled
-            ? privateGym(identityService, privateGymStore(pool))
+            ? privateGym(identityService, privateGymStore(pool), {
+                allowLiveOperations: liveGymOps.enabled
+              })
             : undefined,
           service: identityService,
           origin: origins.gymWebOrigin,

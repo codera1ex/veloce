@@ -2,6 +2,23 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 
 const request={credentials:'same-origin',redirect:'error',cache:'no-store'} as const;
+let pendingRefresh:Promise<boolean>|null=null;
+
+export async function refreshSession():Promise<boolean>{
+ if(pendingRefresh)return pendingRefresh;
+ pendingRefresh=(async()=>{
+  const csrf=document.cookie.split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-gym-csrf='))?.slice('__Host-gym-csrf='.length);
+  if(!csrf)return false;
+  try{
+   const r=await fetch('/api/v1/auth/refresh',{...request,method:'POST',headers:{'content-type':'application/json','x-exgym-request':'1','x-csrf-token':csrf},body:'{}'});
+   return r.ok;
+  }catch{
+   return false;
+  }
+ })().finally(()=>{pendingRefresh=null;});
+ return pendingRefresh;
+}
+
 export function useAuthSession(){
  const [signedIn,setSignedIn]=useState(false), [checking,setChecking]=useState(true), [unavailable,setUnavailable]=useState(false);
  const [operations,setOperations]=useState(false);
@@ -15,7 +32,10 @@ export function useAuthSession(){
   if(location.protocol!=='https:'||document.visibilityState!=='visible'){setChecking(false);return;}
   setChecking(true);
   try {
-   const r=await fetch('/api/v1/auth/session',{...request,signal:controller.signal});
+   let r=await fetch('/api/v1/auth/session',{...request,signal:controller.signal});
+   if(r.status===401&&await refreshSession()&&!controller.signal.aborted){
+    r=await fetch('/api/v1/auth/session',{...request,signal:controller.signal});
+   }
    if(!r.ok){if(serial===generation.current&&document.visibilityState==='visible'&&r.status!==401&&r.status!==403)setUnavailable(true);return;}
    const x:unknown=await r.json();
    if(serial===generation.current&&document.visibilityState==='visible'&&typeof x==='object'&&x!==null&&'authenticated' in x&&x.authenticated===true&&'role' in x&&(x.role==='OWNER'||x.role==='STAFF')){setWebsite('privateWebsite' in x&&x.privateWebsite===true&&x.role==='OWNER'&&'billingStatus' in x&&x.billingStatus==='NO_PLAN');setOperations('operations'in x&&x.operations===true);setSignedIn(true);}

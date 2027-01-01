@@ -76,6 +76,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
   const [cmdIndex, setCmdIndex] = useState(0);
+  const [signOutError, setSignOutError] = useState('');
   const cmdInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -107,6 +108,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const isOwner = view?.role === 'OWNER';
   const canPlans =
     !view || isOwner || hasPermission(view, 'plans.view') || hasPermission(view, 'membership.renew');
+  const canRegisterMember = Boolean(isOwner) || (view ? hasPermission(view, 'members.register') : false);
+  const canCollectPayment = Boolean(isOwner) || (view ? hasPermission(view, 'payments.record') : false);
 
   const navItems: NavItem[] = useMemo(
     () => [
@@ -114,7 +117,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       { href: '/dashboard/members', label: 'Members', icon: Users, visible: true },
       { href: '/dashboard/plans', label: 'Membership Plans', icon: Dumbbell, visible: canPlans },
       { href: '/dashboard/payments', label: 'Payments & Dues', icon: CreditCard, visible: true },
-      { href: '/dashboard/expenses', label: 'Expenses & P&L', icon: Receipt, visible: true },
+      { href: '/dashboard/expenses', label: 'Expenses & P&L', icon: Receipt, visible: Boolean(isOwner) },
       { href: '/dashboard/staff', label: 'Staff & Roles', icon: ShieldCheck, visible: Boolean(isOwner) },
       { href: '/dashboard/settings', label: 'Gym Settings', icon: Settings, visible: Boolean(isOwner) }
     ],
@@ -127,20 +130,28 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       router.push(href);
     };
     const items: CommandEntry[] = [
-      {
-        id: 'add-member',
-        label: 'Add New Member',
-        group: 'Quick Actions',
-        icon: Plus,
-        run: () => go('/dashboard/members?action=add')
-      },
-      {
-        id: 'collect-payment',
-        label: 'Collect Payment',
-        group: 'Quick Actions',
-        icon: CreditCard,
-        run: () => go('/dashboard/payments?action=collect')
-      },
+      ...(canRegisterMember
+        ? [
+            {
+              id: 'add-member',
+              label: 'Add New Member',
+              group: 'Quick Actions' as const,
+              icon: Plus,
+              run: () => go('/dashboard/members?action=add')
+            }
+          ]
+        : []),
+      ...(canCollectPayment
+        ? [
+            {
+              id: 'collect-payment',
+              label: 'Collect Payment',
+              group: 'Quick Actions' as const,
+              icon: CreditCard,
+              run: () => go('/dashboard/payments?action=collect')
+            }
+          ]
+        : []),
       ...(canPlans
         ? [
             {
@@ -173,7 +184,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       }
     ];
     return items;
-  }, [canPlans, navItems, router, theme, toggleTheme]);
+  }, [canCollectPayment, canPlans, canRegisterMember, navItems, router, theme, toggleTheme]);
 
   const filteredCommands = useMemo(() => {
     const q = cmdQuery.trim().toLowerCase();
@@ -268,8 +279,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const pageTitle = PAGE_TITLES[pathname] ?? 'Overview';
 
   async function handleSignOut() {
-    await logout();
-    router.replace('/login');
+    setSignOutError('');
+    if (await logout()) {
+      router.replace('/login');
+    } else {
+      setSignOutError('Sign out could not be completed. Please retry.');
+    }
   }
 
   return (
@@ -508,6 +523,22 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 lg:p-6">
+          {signOutError && (
+            <div
+              role="alert"
+              className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-[var(--dash-rose)]"
+            >
+              <span>{signOutError}</span>
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                className="rounded-lg border border-rose-500/30 px-3 py-1 text-xs font-semibold hover:bg-rose-500/15"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"
