@@ -44,7 +44,7 @@ type ReceiptData = {
   member: string;
   plan: string;
   amount: string;
-  mode: 'UPI' | 'Cash' | 'Card';
+  mode: 'UPI' | 'Cash' | 'Card' | 'Recorded';
   date: string;
   ref: string;
 };
@@ -55,13 +55,14 @@ function parsePaise(val: string | null | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function detectMode(category?: string, reason?: string): 'UPI' | 'Cash' | 'Card' {
+function detectMode(category?: string, reason?: string): 'UPI' | 'Cash' | 'Card' | 'Recorded' {
   const raw = `${category ?? ''} ${reason ?? ''}`.toUpperCase();
+  if (raw.includes('UPI')) return 'UPI';
   if (raw.includes('CASH')) return 'Cash';
   if (raw.includes('CARD') || raw.includes('BANK') || raw.includes('NEFT') || raw.includes('IMPS')) {
     return 'Card';
   }
-  return 'UPI';
+  return 'Recorded';
 }
 
 function initials(name: string): string {
@@ -117,7 +118,7 @@ export function PaymentsSection({
       setDuesError('');
       return;
     }
-    const candidates = members.filter((m) => !m.archived && m.terms.length > 0);
+    const candidates = members.filter((m) => !m.archived);
     if (candidates.length === 0) {
       setStaffBalances([]);
       setDuesLoading(false);
@@ -128,7 +129,12 @@ export function PaymentsSection({
     setDuesLoading(true);
     setDuesError('');
     void Promise.allSettled(
-      candidates.map((m) => gymApi<FinanceReport>('operations', { op: 'dues', member: m.id }))
+      candidates.map((m) =>
+        gymApi<FinanceReport>('operations', { op: 'dues', member: m.id }).then((res) => ({
+          memberId: m.id,
+          balances: res.balances ?? []
+        }))
+      )
     )
       .then((results) => {
         if (cancelled) return;
@@ -136,7 +142,9 @@ export function PaymentsSection({
         let anyFailed = false;
         for (const res of results) {
           if (res.status === 'fulfilled') {
-            collected.push(...(res.value.balances ?? []));
+            for (const b of res.value.balances) {
+              collected.push({ ...b, member: b.member || res.value.memberId });
+            }
           } else {
             anyFailed = true;
           }
@@ -591,6 +599,7 @@ export function PaymentsSection({
                         member?.terms[member.terms.length - 1]?.name ?? 'Membership';
                       const mode = detectMode(entry.category, entry.reason);
                       const isReverse = entry.op === 'reverse';
+                      const paymentId = entry.payment ?? (entry.op === 'pay' ? entry.request : undefined);
                       return (
                         <tr
                           key={entry.request}
@@ -627,13 +636,13 @@ export function PaymentsSection({
                                 type="button"
                                 onClick={() =>
                                   setReceiptModal({
-                                    id: entry.payment ?? entry.request,
+                                    id: paymentId ?? entry.request,
                                     member: mName,
                                     plan: planName,
                                     amount: formatInr(entry.amountPaise),
                                     mode,
                                     date: entry.date,
-                                    ref: entry.payment ?? entry.request.slice(0, 12)
+                                    ref: (paymentId ?? entry.request).slice(0, 12)
                                   })
                                 }
                                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--dash-border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dash-text)] hover:border-[var(--dash-border-hover)]"
@@ -641,12 +650,12 @@ export function PaymentsSection({
                                 <FileText className="h-3 w-3" />
                                 View
                               </button>
-                              {isOwner && !view.readOnly && !isReverse && entry.payment && (
+                              {isOwner && !view.readOnly && !isReverse && Boolean(paymentId) && (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setError('');
-                                    setReversingId(entry.payment ?? null);
+                                    setReversingId(paymentId ?? null);
                                   }}
                                   aria-label="Reverse payment"
                                   className="rounded-lg border border-[var(--dash-border)] p-1 text-[var(--dash-text-muted)] hover:border-rose-500/40 hover:text-[var(--dash-rose)]"

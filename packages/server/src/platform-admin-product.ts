@@ -28,7 +28,7 @@ export class PlatformAdminReads {
  private read<T>(fn:(tx:AdminReadTransaction)=>Promise<T>):Promise<T>{if(!this.reads)return Promise.reject(Error('Admin product unavailable'));return this.reads.run(fn);}
  async listGyms(after:string|null,limit:number,correlationId:string){bound(limit);return this.read(async tx=>{const actor=await tx.authorizeCurrentAdmin();const result=await tx.listGyms(after,limit);await tx.appendReadAudit({actorId:actor.actorId,endpoint:'API-013',correlationId,event:'EVT-014'});return result;});}
  async listAudit(after:string|null,limit:number,correlationId:string){bound(limit);return this.read(async tx=>{const actor=await tx.authorizeCurrentAdmin();const result=await tx.listAudit(after,limit);await tx.appendReadAudit({actorId:actor.actorId,endpoint:'API-023',correlationId,event:'EVT-014'});return result;});}
- async readGym(tenantId:string,correlationId:string){return this.snapshot(tenantId,correlationId,false);}
+ async readGym(tenantId:string,correlationId:string){return this.snapshot(tenantId,correlationId,true);}
  async snapshot(tenantId:string,correlationId:string,includeVersion=true){return this.read(async tx=>{const actor=await tx.authorizeCurrentAdmin(),gym=await tx.readGymSnapshot(tenantId);if(!gym)throw Error('Gym unavailable');
   const projection=projectSubscription({selected:gym.subscriptionId!==null,periods:gym.periods,now:gym.asOf});
   const cacheConsistent=gym.cachedBillingState===projection.state&&(gym.subscriptionId===null||(gym.subscriptionState===projection.state&&gym.currentPeriodEnd===projection.currentPeriodEnd&&gym.graceEndsAt===projection.graceEndsAt));

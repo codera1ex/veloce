@@ -84,6 +84,7 @@ export function AdminDashboard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [lastOfflinePaymentId, setLastOfflinePaymentId] = useState('');
   const pendingPeriodRef = useRef<{ key: string; ref: string } | null>(null);
   const pendingOfflinePayRef = useRef<{ key: string; ref: string } | null>(null);
   const pendingLifecycleRef = useRef<{ key: string; ref: string } | null>(null);
@@ -141,6 +142,7 @@ export function AdminDashboard() {
       setPlanVersions([]);
       setSelectedGym(null);
       setConfirmLifecycle(null);
+      setLastOfflinePaymentId('');
     }
   }, [signedIn, refresh]);
 
@@ -164,6 +166,7 @@ export function AdminDashboard() {
   async function openGymDetail(gymId: string) {
     setBusy(true);
     setError('');
+    setLastOfflinePaymentId('');
     try {
       const detail = await platformApi<GymDetail>(`gyms/${gymId}`);
       setSelectedGym(detail);
@@ -251,16 +254,24 @@ export function AdminDashboard() {
     setError('');
     setNotice('');
     try {
-      await platformApi(`gyms/${selectedGym.id}/payments/offline`, {
-        requestKey,
-        subscriptionId,
-        planVersionId,
-        targetCycle,
-        receiptRef,
-        amountPaise: paise
-      });
+      const res = await platformApi<{ id: string; grantCreated?: boolean }>(
+        `gyms/${selectedGym.id}/payments/offline`,
+        {
+          requestKey,
+          subscriptionId,
+          planVersionId,
+          targetCycle,
+          receiptRef,
+          amountPaise: paise
+        }
+      );
       pendingOfflinePayRef.current = null;
-      setNotice('Offline payment recorded.');
+      if (res.id) {
+        setLastOfflinePaymentId(res.id);
+        setNotice(`Offline payment recorded (ID: ${res.id}).`);
+      } else {
+        setNotice('Offline payment recorded.');
+      }
       await refresh();
     } catch {
       setError('Failed to record offline payment.');
@@ -1277,6 +1288,13 @@ export function AdminDashboard() {
                 </div>
               </div>
 
+              {!selectedGym.subscriptionId && (
+                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-[var(--dash-amber)]">
+                  No subscription record yet — the gym must select a plan before periods or offline
+                  payments can be appended.
+                </div>
+              )}
+
               <form
                 onSubmit={handleAppendPeriod}
                 className="mt-5 space-y-3 rounded-xl border border-[var(--dash-border)] p-4 text-xs"
@@ -1309,14 +1327,16 @@ export function AdminDashboard() {
                     <option value="OFFLINE_RECEIPT">OFFLINE_RECEIPT</option>
                   </select>
                   <input
+                    key={lastOfflinePaymentId}
                     name="paymentId"
+                    defaultValue={lastOfflinePaymentId}
                     placeholder="Offline Payment UUID (optional)"
                     className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-xs text-[var(--dash-text)]"
                   />
                 </div>
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={busy || !selectedGym.subscriptionId}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-2 font-semibold text-white hover:bg-indigo-400 disabled:opacity-50"
                 >
                   {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1363,7 +1383,7 @@ export function AdminDashboard() {
                 </div>
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={busy || !selectedGym.subscriptionId}
                   className="rounded-xl bg-emerald-500 px-3.5 py-2 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
                 >
                   Record Offline Payment

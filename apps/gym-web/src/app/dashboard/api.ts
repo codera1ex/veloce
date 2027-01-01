@@ -51,6 +51,12 @@ export type FinanceBalance = {
   date: string;
 };
 
+export type MemberDueItem = {
+  charge: string;
+  dueDate: string;
+  outstandingPaise: number;
+};
+
 export type FinanceEntry = {
   op: string;
   request: string;

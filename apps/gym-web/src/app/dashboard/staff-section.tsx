@@ -56,7 +56,11 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
   const [draftKeys, setDraftKeys] = useState<string[]>([]);
   const [newUsername, setNewUsername] = useState('');
   const [newKeys, setNewKeys] = useState<string[]>(FRONT_DESK_PRESET);
-  const [setupCode, setSetupCode] = useState<{ username: string; code: string } | null>(null);
+  const [setupCode, setSetupCode] = useState<{
+    username: string;
+    code: string;
+    requestRef: string;
+  } | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<StaffRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -146,7 +150,7 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
       setNewUsername('');
       setAddOpen(false);
       if (res.code) {
-        setSetupCode({ username, code: res.code });
+        setSetupCode({ username, code: res.code, requestRef: res.requestRef ?? '' });
       }
       setToast(`Staff account ${username} created.`);
     } catch {
@@ -235,9 +239,14 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
                 <p className="dash-tabular mt-0.5 font-mono text-sm font-bold tracking-widest text-[var(--dash-accent)]">
                   {setupCode.code}
                 </p>
+                {setupCode.requestRef && (
+                  <p className="dash-tabular mt-1 font-mono text-[11px] text-[var(--dash-text-muted)]">
+                    Request Ref: <span className="text-[var(--dash-text)]">{setupCode.requestRef}</span>
+                  </p>
+                )}
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => copySetupCode(setupCode.code)}
@@ -246,6 +255,20 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
                 <Copy className="h-3.5 w-3.5" />
                 Copy Code
               </button>
+              {setupCode.requestRef && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void navigator.clipboard
+                      ?.writeText(setupCode.requestRef)
+                      .then(() => setToast('Request reference copied.'))
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--dash-text)] hover:border-[var(--dash-border-hover)]"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy Ref
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSetupCode(null)}
