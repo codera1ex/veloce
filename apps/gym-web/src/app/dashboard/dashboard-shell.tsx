@@ -1,7 +1,9 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowRight,
+  Command,
   CreditCard,
   Dumbbell,
   LayoutDashboard,
@@ -13,6 +15,7 @@ import {
   Plus,
   Receipt,
   RefreshCw,
+  Search,
   Settings,
   ShieldCheck,
   Sun,
@@ -21,7 +24,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ui from '../login/portal-login.module.css';
 import { hasPermission } from './api';
 import { useDashboard } from './dashboard-context';
@@ -31,6 +34,14 @@ type NavItem = {
   label: string;
   icon: typeof LayoutDashboard;
   visible: boolean;
+};
+
+type CommandEntry = {
+  id: string;
+  label: string;
+  group: 'Quick Actions' | 'Navigation' | 'Preferences';
+  icon: typeof LayoutDashboard;
+  run: () => void;
 };
 
 const PAGE_TITLES: Record<string, string> = {
@@ -62,6 +73,115 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   } = useDashboard();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState('');
+  const [cmdIndex, setCmdIndex] = useState(0);
+  const cmdInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((open) => {
+          const next = !open;
+          if (next) {
+            setCmdQuery('');
+            setCmdIndex(0);
+          }
+          return next;
+        });
+      } else if (e.key === 'Escape') {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (cmdOpen) {
+      setTimeout(() => cmdInputRef.current?.focus(), 20);
+    }
+  }, [cmdOpen]);
+
+  const isOwner = view?.role === 'OWNER';
+  const canPlans =
+    !view || isOwner || hasPermission(view, 'plans.view') || hasPermission(view, 'membership.renew');
+
+  const navItems: NavItem[] = useMemo(
+    () => [
+      { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, visible: true },
+      { href: '/dashboard/members', label: 'Members', icon: Users, visible: true },
+      { href: '/dashboard/plans', label: 'Membership Plans', icon: Dumbbell, visible: canPlans },
+      { href: '/dashboard/payments', label: 'Payments & Dues', icon: CreditCard, visible: true },
+      { href: '/dashboard/expenses', label: 'Expenses & P&L', icon: Receipt, visible: true },
+      { href: '/dashboard/staff', label: 'Staff & Roles', icon: ShieldCheck, visible: Boolean(isOwner) },
+      { href: '/dashboard/settings', label: 'Gym Settings', icon: Settings, visible: Boolean(isOwner) }
+    ],
+    [canPlans, isOwner]
+  );
+
+  const commands: CommandEntry[] = useMemo(() => {
+    const go = (href: string) => {
+      setCmdOpen(false);
+      router.push(href);
+    };
+    const items: CommandEntry[] = [
+      {
+        id: 'add-member',
+        label: 'Add New Member',
+        group: 'Quick Actions',
+        icon: Plus,
+        run: () => go('/dashboard/members?action=add')
+      },
+      {
+        id: 'collect-payment',
+        label: 'Collect Payment',
+        group: 'Quick Actions',
+        icon: CreditCard,
+        run: () => go('/dashboard/payments?action=collect')
+      },
+      ...(canPlans
+        ? [
+            {
+              id: 'create-plan',
+              label: 'Create Plan',
+              group: 'Quick Actions' as const,
+              icon: Dumbbell,
+              run: () => go('/dashboard/plans')
+            }
+          ]
+        : []),
+      ...navItems
+        .filter((n) => n.visible)
+        .map((n) => ({
+          id: `nav-${n.href}`,
+          label: `Go to ${n.label}`,
+          group: 'Navigation' as const,
+          icon: n.icon,
+          run: () => go(n.href)
+        })),
+      {
+        id: 'toggle-theme',
+        label: `Toggle ${theme === 'dark' ? 'Light' : 'Dark'} Theme`,
+        group: 'Preferences',
+        icon: theme === 'dark' ? Sun : Moon,
+        run: () => {
+          toggleTheme();
+          setCmdOpen(false);
+        }
+      }
+    ];
+    return items;
+  }, [canPlans, navItems, router, theme, toggleTheme]);
+
+  const filteredCommands = useMemo(() => {
+    const q = cmdQuery.trim().toLowerCase();
+    if (!q) return commands;
+    return commands.filter(
+      (c) => c.label.toLowerCase().includes(q) || c.group.toLowerCase().includes(q)
+    );
+  }, [commands, cmdQuery]);
 
   if (checking) {
     return (
@@ -140,18 +260,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const isOwner = view?.role === 'OWNER';
-  const canPlans = !view || isOwner || hasPermission(view, 'plans.view') || hasPermission(view, 'membership.renew');
-  const navItems: NavItem[] = [
-    { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, visible: true },
-    { href: '/dashboard/members', label: 'Members', icon: Users, visible: true },
-    { href: '/dashboard/plans', label: 'Membership Plans', icon: Dumbbell, visible: canPlans },
-    { href: '/dashboard/payments', label: 'Payments & Dues', icon: CreditCard, visible: true },
-    { href: '/dashboard/expenses', label: 'Expenses & P&L', icon: Receipt, visible: true },
-    { href: '/dashboard/staff', label: 'Staff & Roles', icon: ShieldCheck, visible: Boolean(isOwner) },
-    { href: '/dashboard/settings', label: 'Gym Settings', icon: Settings, visible: Boolean(isOwner) }
-  ];
-
   const activeMembers = (view?.members ?? []).filter(
     (m) => !m.archived && m.terms.some((t) => t.status === 'ACTIVE')
   ).length;
@@ -169,23 +277,31 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       {/* Animated Ambient Background */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         <div
-          className="dash-orb-a absolute -left-32 -top-32 h-[30rem] w-[30rem] rounded-full blur-3xl"
+          className="dash-orb-a absolute -left-32 -top-32 h-[32rem] w-[32rem] rounded-full blur-3xl"
           style={{
             background:
               theme === 'dark'
-                ? 'radial-gradient(circle, rgba(16,185,129,0.14), transparent 70%)'
-                : 'radial-gradient(circle, rgba(5,150,105,0.10), transparent 70%)'
+                ? 'radial-gradient(circle, rgba(16,185,129,0.13), transparent 70%)'
+                : 'radial-gradient(circle, rgba(5,150,105,0.09), transparent 70%)'
           }}
         />
         <div
-          className="dash-orb-b absolute -bottom-36 -right-32 h-[32rem] w-[32rem] rounded-full blur-3xl"
+          className="dash-orb-b absolute -bottom-36 -right-32 h-[34rem] w-[34rem] rounded-full blur-3xl"
           style={{
             background:
               theme === 'dark'
-                ? 'radial-gradient(circle, rgba(6,182,212,0.12), transparent 70%)'
-                : 'radial-gradient(circle, rgba(13,148,136,0.09), transparent 70%)'
+                ? 'radial-gradient(circle, rgba(6,182,212,0.11), transparent 70%)'
+                : 'radial-gradient(circle, rgba(13,148,136,0.08), transparent 70%)'
           }}
         />
+        {theme === 'dark' && (
+          <div
+            className="absolute left-1/2 top-1/3 h-[24rem] w-[24rem] -translate-x-1/2 rounded-full blur-3xl"
+            style={{
+              background: 'radial-gradient(circle, rgba(99,102,241,0.07), transparent 72%)'
+            }}
+          />
+        )}
       </div>
 
       {/* Desktop + Mobile Sidebar */}
@@ -330,6 +446,22 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCmdQuery('');
+                setCmdIndex(0);
+                setCmdOpen(true);
+              }}
+              className="hidden items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface)] px-2.5 py-1.5 text-xs text-[var(--dash-text-muted)] transition hover:border-[var(--dash-border-hover)] hover:text-[var(--dash-text)] xl:inline-flex"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Quick jump…</span>
+              <kbd className="inline-flex items-center gap-0.5 rounded border border-[var(--dash-border)] px-1.5 py-0.5 text-[10px] font-semibold">
+                <Command className="h-2.5 w-2.5" />K
+              </kbd>
+            </button>
+
             <Link
               href="/dashboard/members?action=add"
               className="hidden items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 shadow-sm transition hover:bg-emerald-400 sm:inline-flex"
@@ -409,6 +541,104 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </motion.div>
         </main>
       </div>
+
+      {/* Quick Command Bar Modal (Ctrl+K / Cmd+K) */}
+      <AnimatePresence>
+        {cmdOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-4 pt-24 backdrop-blur-sm"
+            onClick={() => setCmdOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: -8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: -8 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+              className="dash-card w-full max-w-lg overflow-hidden rounded-2xl shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2.5 border-b border-[var(--dash-border)] px-4 py-3">
+                <Search className="h-4 w-4 text-[var(--dash-text-muted)]" />
+                <input
+                  ref={cmdInputRef}
+                  value={cmdQuery}
+                  onChange={(e) => {
+                    setCmdQuery(e.target.value);
+                    setCmdIndex(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setCmdIndex((i) =>
+                        filteredCommands.length ? (i + 1) % filteredCommands.length : 0
+                      );
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setCmdIndex((i) =>
+                        filteredCommands.length
+                          ? (i - 1 + filteredCommands.length) % filteredCommands.length
+                          : 0
+                      );
+                    } else if (e.key === 'Enter' && filteredCommands[cmdIndex]) {
+                      e.preventDefault();
+                      filteredCommands[cmdIndex].run();
+                    }
+                  }}
+                  placeholder="Type a command or page..."
+                  className="w-full bg-transparent text-sm text-[var(--dash-text)] placeholder:text-[var(--dash-text-muted)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCmdOpen(false)}
+                  className="rounded border border-[var(--dash-border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--dash-text-muted)]"
+                >
+                  ESC
+                </button>
+              </div>
+              <div className="max-h-80 overflow-y-auto p-2">
+                {filteredCommands.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-[var(--dash-text-muted)]">
+                    No matching commands.
+                  </p>
+                ) : (
+                  filteredCommands.map((cmd, idx) => {
+                    const Icon = cmd.icon;
+                    const active = idx === cmdIndex;
+                    return (
+                      <button
+                        key={cmd.id}
+                        type="button"
+                        onMouseEnter={() => setCmdIndex(idx)}
+                        onClick={cmd.run}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition ${
+                          active
+                            ? 'bg-emerald-500/15 text-[var(--dash-text)]'
+                            : 'text-[var(--dash-text-muted)] hover:bg-[var(--dash-surface-hover)]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 font-medium">
+                          <Icon
+                            className={`h-4 w-4 ${active ? 'text-[var(--dash-accent)]' : ''}`}
+                          />
+                          {cmd.label}
+                        </span>
+                        <span className="flex items-center gap-1.5 text-[10px] text-[var(--dash-text-subtle)]">
+                          {cmd.group}
+                          {active && <ArrowRight className="h-3 w-3 text-[var(--dash-accent)]" />}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

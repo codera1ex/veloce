@@ -2,12 +2,12 @@
 
 :root,
 :root[data-theme="dark"] {
-  --dash-bg: #070b14;
-  --dash-surface: rgba(15, 23, 42, 0.65);
-  --dash-surface-solid: #0f172a;
-  --dash-surface-hover: rgba(30, 41, 59, 0.72);
+  --dash-bg: #060913;
+  --dash-surface: rgba(15, 23, 42, 0.68);
+  --dash-surface-solid: #0b1120;
+  --dash-surface-hover: rgba(30, 41, 59, 0.78);
   --dash-border: rgba(255, 255, 255, 0.08);
-  --dash-border-hover: rgba(16, 185, 129, 0.35);
+  --dash-border-hover: rgba(16, 185, 129, 0.38);
   --dash-text: #f8fafc;
   --dash-text-muted: #94a3b8;
   --dash-text-subtle: #64748b;
@@ -15,9 +15,9 @@
   --dash-cyan: #06b6d4;
   --dash-amber: #f59e0b;
   --dash-rose: #f43f5e;
-  --dash-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  --dash-tooltip-bg: rgba(15, 23, 42, 0.92);
-  --dash-grid: rgba(148, 163, 184, 0.12);
+  --dash-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.4);
+  --dash-tooltip-bg: rgba(11, 17, 32, 0.94);
+  --dash-grid: rgba(148, 163, 184, 0.11);
 }
 
 :root[data-theme="light"] {
@@ -26,7 +26,7 @@
   --dash-surface-solid: #ffffff;
   --dash-surface-hover: #f1f5f9;
   --dash-border: #e2e8f0;
-  --dash-border-hover: rgba(5, 150, 105, 0.35);
+  --dash-border-hover: rgba(5, 150, 105, 0.38);
   --dash-text: #0f172a;
   --dash-text-muted: #64748b;
   --dash-text-subtle: #94a3b8;
@@ -34,24 +34,24 @@
   --dash-cyan: #0d9488;
   --dash-amber: #d97706;
   --dash-rose: #e11d48;
-  --dash-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-  --dash-tooltip-bg: rgba(255, 255, 255, 0.96);
+  --dash-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.05);
+  --dash-tooltip-bg: rgba(255, 255, 255, 0.97);
   --dash-grid: rgba(100, 116, 139, 0.14);
 }
 
 .dash-shell {
   background-color: var(--dash-bg);
   color: var(--dash-text);
-  transition: background-color 220ms ease, color 220ms ease;
+  transition: background-color 250ms ease, color 250ms ease;
 }
 
 .dash-card {
   background: var(--dash-surface);
   border: 1px solid var(--dash-border);
   box-shadow: var(--dash-shadow);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  transition: border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: border-color 220ms ease, background-color 250ms ease, box-shadow 250ms ease;
 }
 
 .dash-card:hover {
@@ -64,25 +64,29 @@
 
 @keyframes dash-orb-drift-a {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(32px, 24px, 0) scale(1.06); }
+  50% { transform: translate3d(34px, 24px, 0) scale(1.06); }
 }
 
 @keyframes dash-orb-drift-b {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-28px, -20px, 0) scale(1.05); }
+  50% { transform: translate3d(-28px, -22px, 0) scale(1.05); }
 }
 
 .dash-orb-a {
-  animation: dash-orb-drift-a 22s ease-in-out infinite;
+  animation: dash-orb-drift-a 20s ease-in-out infinite;
 }
 
 .dash-orb-b {
-  animation: dash-orb-drift-b 26s ease-in-out infinite;
+  animation: dash-orb-drift-b 24s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dash-orb-a,
   .dash-orb-b {
     animation: none !important;
+  }
+  .dash-shell,
+  .dash-card {
+    transition: none !important;
   }
 }
