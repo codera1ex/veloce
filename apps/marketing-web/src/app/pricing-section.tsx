@@ -52,26 +52,26 @@ const PRICING_TIERS: readonly PricingTier[] = [
 export function PricingSection({ registerHref }: { registerHref: string }) {
   const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
   const focus =
-    'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-800';
+    'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700';
 
   return (
     <section
       id="pricing"
       aria-labelledby="pricing-heading"
-      className="border-t border-slate-300 py-10 scroll-mt-6"
+      className="scroll-mt-20 border-t border-slate-200/80 py-14 sm:py-16"
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-widest text-teal-800">
+          <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">
             Simple INR Pricing
           </p>
           <h2
             id="pricing-heading"
-            className="mt-2 text-3xl font-bold tracking-tight text-slate-950"
+            className="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl"
           >
             Plans for every gym
           </h2>
-          <p className="mt-3 max-w-2xl leading-7 text-slate-700">
+          <p className="mt-3 max-w-2xl leading-7 text-slate-600">
             Join the private pilot (invite-only). Switch between monthly and annual billing
             anytime.
           </p>
@@ -80,7 +80,7 @@ export function PricingSection({ registerHref }: { registerHref: string }) {
         <div
           role="group"
           aria-label="Billing interval"
-          className="inline-flex w-fit rounded-xl border border-slate-300 bg-white p-1"
+          className="inline-flex w-fit rounded-xl border border-slate-200 bg-white/85 p-1 shadow-xs backdrop-blur-md"
         >
           <button
             type="button"
@@ -88,7 +88,7 @@ export function PricingSection({ registerHref }: { registerHref: string }) {
             onClick={() => setBilling('monthly')}
             className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold transition ${focus} ${
               billing === 'monthly'
-                ? 'bg-teal-800 text-white'
+                ? 'bg-teal-700 text-white shadow-xs'
                 : 'text-slate-700 hover:text-slate-950'
             }`}
           >
@@ -100,7 +100,7 @@ export function PricingSection({ registerHref }: { registerHref: string }) {
             onClick={() => setBilling('annual')}
             className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold transition ${focus} ${
               billing === 'annual'
-                ? 'bg-teal-800 text-white'
+                ? 'bg-teal-700 text-white shadow-xs'
                 : 'text-slate-700 hover:text-slate-950'
             }`}
           >
@@ -109,7 +109,7 @@ export function PricingSection({ registerHref }: { registerHref: string }) {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-5 md:grid-cols-3">
+      <div className="mt-10 grid gap-6 md:grid-cols-3">
         {PRICING_TIERS.map((tier) => {
           const activePaise = billing === 'monthly' ? tier.monthlyPaise : tier.annualPaise;
           const altLabel =
@@ -120,49 +120,51 @@ export function PricingSection({ registerHref }: { registerHref: string }) {
           return (
             <article
               key={tier.id}
-              className={`flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${
-                tier.highlighted ? 'border-teal-800 ring-1 ring-teal-800' : 'border-slate-300'
+              className={`fm-glass-card flex flex-col rounded-2xl p-6 sm:p-7 ${
+                tier.highlighted
+                  ? 'border-teal-600/70 ring-2 ring-teal-600/25'
+                  : 'border-slate-200/80'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <h3 className="text-xl font-bold text-slate-950">{tier.name}</h3>
                 {tier.highlighted && (
-                  <span className="rounded-md bg-teal-100 px-2.5 py-1 text-xs font-semibold text-teal-900">
-                    Popular
+                  <span className="rounded-full bg-teal-600/12 px-3 py-1 text-xs font-semibold text-teal-800 ring-1 ring-teal-600/20">
+                    Most Popular
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-sm text-slate-700">{tier.tagline}</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{tier.tagline}</p>
 
-              <p className="mt-6 text-3xl font-bold tracking-tight text-slate-950">
+              <p className="fm-tabular mt-6 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
                 {formatInrFromPaise(parsePaiseString(activePaise))}
-                <span className="text-base font-medium text-slate-600">
+                <span className="text-base font-medium text-slate-500">
                   {billing === 'monthly' ? '/month' : '/year'}
                 </span>
               </p>
-              <p className="mt-1 text-sm text-slate-600">{altLabel}</p>
+              <p className="fm-tabular mt-1.5 text-xs font-medium text-slate-500">{altLabel}</p>
 
-              <dl className="mt-6 space-y-3 border-t border-slate-200 pt-5 text-sm">
+              <dl className="mt-6 space-y-3 border-t border-slate-200/80 pt-5 text-sm">
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-700">Branches</dt>
+                  <dt className="text-slate-600">Branches</dt>
                   <dd className="font-semibold text-slate-950">{tier.branchLimit}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-700">Members</dt>
+                  <dt className="text-slate-600">Members</dt>
                   <dd className="font-semibold text-slate-950">{tier.memberLimit}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-700">Staff</dt>
+                  <dt className="text-slate-600">Staff</dt>
                   <dd className="font-semibold text-slate-950">{tier.staffLimit}</dd>
                 </div>
               </dl>
 
               <a
                 href={registerHref}
-                className={`mt-6 inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-3 text-sm font-semibold ${focus} ${
+                className={`mt-7 inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold transition ${focus} ${
                   tier.highlighted
-                    ? 'bg-teal-800 text-white hover:bg-teal-900'
-                    : 'border border-slate-400 bg-white text-slate-950 hover:bg-slate-50'
+                    ? 'bg-teal-700 text-white shadow-sm hover:bg-teal-800'
+                    : 'border border-slate-300 bg-white text-slate-950 hover:border-teal-600/40 hover:bg-slate-50'
                 }`}
               >
                 Join Private Pilot

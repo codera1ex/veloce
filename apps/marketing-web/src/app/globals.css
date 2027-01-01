@@ -1,1 +1,51 @@
 @import "tailwindcss";
+
+html {
+  scroll-behavior: smooth;
+}
+
+.fm-glass-card {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08);
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.fm-glass-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(13, 148, 136, 0.35);
+  box-shadow: 0 18px 36px -12px rgba(13, 148, 136, 0.14);
+}
+
+.fm-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes fm-pulse-soft {
+  0%, 100% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.fm-pulse-dot {
+  animation: fm-pulse-soft 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .fm-glass-card,
+  .fm-pulse-dot {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
