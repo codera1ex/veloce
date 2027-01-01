@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {randomOpaqueToken,randomAssistedCode} from './identity-crypto.js';
 import {IdentityService} from './identity-auth.js';
 import type {RecoveryHttpPort} from './identity-http.js';
@@ -28,12 +29,14 @@ export function createRecoveryHttpPort(svc:IdentityService,lookup:LookupPort,ass
   },
   async workforceRequest(input,ip){
    const email=typeof input.email==='string'?input.email.trim().toLowerCase():'';
+   const validEmail=email.length>0&&email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
    const selector=typeof input.gymSelector==='string'?svc.recoverySelector(input.gymSelector):null;
    const username=typeof input.username==='string'?input.username.replace(/^ +| +$/g,'').toLowerCase():'';
-   await svc.recoveryBudget('WORKFORCE',ip,email||((selector??'')+'|'+username));
-   if(Object.keys(input).length===1&&Object.hasOwn(input,'email'))return owner.request(email);
-   const ok=Object.keys(input).length===2&&selector&&/^[a-z0-9._-]{3,64}$/.test(username);
-   return assisted.request('workforce',ok?target(await lookup.findStaffRecovery(selector,username)):null);
+   const validStaff=Boolean(selector&&/^[a-z0-9._-]{3,64}$/.test(username));
+   await svc.recoveryBudget('WORKFORCE',ip,validEmail?email:validStaff?`${selector}|${username}`:`${ip}|invalid`);
+   if(Object.keys(input).length===1&&Object.hasOwn(input,'email'))return validEmail?owner.request(email):{requestRef:randomUUID()};
+   const ok=Object.keys(input).length===2&&validStaff;
+   return assisted.request('workforce',ok?target(await lookup.findStaffRecovery(selector!,username)):null);
   },
   async verify(realm,requestRef,code,ip,purpose){
    await svc.recoveryBudget(realmOf(realm),ip,requestRef);

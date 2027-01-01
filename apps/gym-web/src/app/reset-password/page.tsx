@@ -39,6 +39,28 @@ export default function OwnerResetPage() {
     }
   }, []);
 
+  useEffect(() => {
+    const clearPassword = () => {
+      document.querySelectorAll<HTMLInputElement>('main input[name=password]').forEach((input) => {
+        input.value = '';
+      });
+      setShowPassword(false);
+    };
+    const clearOnPageHide = () => {
+      clearPassword();
+      proof.current = null;
+    };
+    const visibility = () => {
+      if (document.visibilityState === 'hidden') clearPassword();
+    };
+    window.addEventListener('pagehide', clearOnPageHide);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      window.removeEventListener('pagehide', clearOnPageHide);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, []);
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!proof.current || !ready || inFlight.current) return;
@@ -52,6 +74,7 @@ export default function OwnerResetPage() {
     const fields = new FormData(form);
     const password = String(fields.get('password') ?? '');
     form.reset();
+    setShowPassword(false);
     try {
       const res = await fetch('/api/v1/auth/recovery/complete', {
         method: 'POST',
@@ -167,6 +190,8 @@ export default function OwnerResetPage() {
               name="email"
               type="email"
               autoComplete="email"
+              maxLength={254}
+              pattern="[^\s@]+@[^\s@]+\.[^\s@]+"
               disabled={!secure || busy}
               placeholder="owner@mygym.in"
               className={authInputClass}

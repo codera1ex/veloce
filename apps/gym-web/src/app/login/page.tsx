@@ -31,9 +31,10 @@ export default function GymLoginPage() {
     const rawNext = new URLSearchParams(window.location.search).get('next');
     if (
       rawNext &&
-      rawNext.startsWith('/') &&
-      !rawNext.startsWith('//') &&
-      !rawNext.startsWith('/\\')
+      !rawNext.includes('\\') &&
+      (rawNext === '/dashboard' ||
+        rawNext.startsWith('/dashboard/') ||
+        rawNext.startsWith('/dashboard?'))
     ) {
       setNextPath(rawNext);
     }
@@ -110,7 +111,10 @@ export default function GymLoginPage() {
             username: String(fields.get('username') ?? ''),
             password
           };
-    form.reset();
+    form.querySelectorAll<HTMLInputElement>('input[name=password]').forEach((input) => {
+      input.value = '';
+    });
+    setShowPassword(false);
     try {
       const response = await fetch(
         realm === 'owner' ? '/api/v1/auth/owner/login' : '/api/v1/auth/staff/login',
@@ -124,6 +128,7 @@ export default function GymLoginPage() {
         }
       );
       if (response.ok) {
+        form.reset();
         await revalidate();
         return;
       }
@@ -353,6 +358,8 @@ export default function GymLoginPage() {
                       name="email"
                       type="email"
                       autoComplete="username"
+                      maxLength={254}
+                      pattern="[^\s@]+@[^\s@]+\.[^\s@]+"
                       placeholder="owner@mygym.in"
                       className={inputClass}
                     />
@@ -391,6 +398,7 @@ export default function GymLoginPage() {
                       name="password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
+                      maxLength={256}
                       className={`${inputClass} pr-11`}
                     />
                     <button

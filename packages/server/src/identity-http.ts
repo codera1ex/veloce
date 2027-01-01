@@ -207,7 +207,9 @@ export function createIdentityRouter(runtime:'gym'|'platform',opts:IdentityHttpO
  router.post(prefix+'/refresh',handle(async(req,res)=>{const c=web(req,true);
    const pair=await svc.refresh(realm,c.get(names(realm)[1])??'',ip(req));if(!pair)clearWeb(res,realm);await sendResult(res,svc,realm,pair)}));
  router.post(prefix+'/logout',handle(async(req,res)=>{const c=web(req,true);
-   await svc.logout(realm,c.get(names(realm)[1])??'','refresh');clearWeb(res,realm);res.sendStatus(204)}));
+   const refresh=c.get(names(realm)[1])??'';
+   const access=c.get(names(realm)[0])??'';
+   await svc.logout(realm,refresh||access,refresh?'refresh':'access');clearWeb(res,realm);res.sendStatus(204)}));
  router.get(prefix+'/session',handle(async(req,res)=>{
    if(header(req,'authorization'))throw new IdentityRejected(401,'AUTHENTICATION_REQUIRED');
    const c=cookies(req);for(const k of names(runtime==='gym'?'PLATFORM':'WORKFORCE'))if(c.has(k))throw new IdentityRejected(401,'AUTHENTICATION_REQUIRED');

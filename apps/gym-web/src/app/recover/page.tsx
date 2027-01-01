@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AuthShell, authInputClass, authSelectClass } from '../login/auth-shell';
+import { setCodePointLimit } from '../text-length';
 
 const req = {
   method: 'POST',
@@ -38,6 +39,14 @@ export default function WorkforceRecovery() {
 
   useEffect(() => {
     setSecure(location.protocol === 'https:');
+    const clearPasswords = () => {
+      document
+        .querySelectorAll<HTMLInputElement>('main input[type=password], main input[name=newPassword]')
+        .forEach((input) => {
+          input.value = '';
+        });
+      setShowPassword(false);
+    };
     const reset = () => {
       document.querySelectorAll<HTMLFormElement>('main form').forEach((form) => form.reset());
       generation.current++;
@@ -49,7 +58,7 @@ export default function WorkforceRecovery() {
       setBusy(false);
     };
     const visibility = () => {
-      if (document.visibilityState === 'hidden') reset();
+      if (document.visibilityState === 'hidden') clearPasswords();
     };
     addEventListener('pagehide', reset);
     document.addEventListener('visibilitychange', visibility);
@@ -62,10 +71,15 @@ export default function WorkforceRecovery() {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!secure || busy) return;
+    const form = e.currentTarget;
+    if (stage === 'staff-password') {
+      const newPasswordInput = form.querySelector<HTMLInputElement>('input[name=newPassword]');
+      if (newPasswordInput) setCodePointLimit(newPasswordInput, 128, 15);
+      if (!form.reportValidity()) return;
+    }
     setBusy(true);
     setError('');
     const id = ++generation.current;
-    const form = e.currentTarget;
     const data = new FormData(form);
     const v = (k: string) => String(data.get(k) ?? '');
     try {
@@ -114,7 +128,12 @@ export default function WorkforceRecovery() {
         );
       }
     } finally {
-      form.reset();
+      form
+        .querySelectorAll<HTMLInputElement>('input[name=code], input[name=newPassword]')
+        .forEach((input) => {
+          input.value = '';
+        });
+      setShowPassword(false);
       if (id === generation.current) setBusy(false);
     }
   }
@@ -239,6 +258,8 @@ export default function WorkforceRecovery() {
                       name="email"
                       type="email"
                       autoComplete="email"
+                      maxLength={254}
+                      pattern="[^\s@]+@[^\s@]+\.[^\s@]+"
                       placeholder="owner@mygym.in"
                       required
                     />
@@ -328,6 +349,8 @@ export default function WorkforceRecovery() {
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="new-password"
                         minLength={15}
+                        maxLength={256}
+                        onInput={(e) => setCodePointLimit(e.currentTarget, 128, 15)}
                         required
                       />
                       <button
