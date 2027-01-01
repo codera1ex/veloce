@@ -1,1 +1,90 @@
 @import "tailwindcss";
+
+:root,
+:root[data-theme="dark"] {
+  --dash-bg: #060913;
+  --dash-surface: rgba(15, 23, 42, 0.68);
+  --dash-surface-solid: #0b1120;
+  --dash-surface-hover: rgba(30, 41, 59, 0.78);
+  --dash-border: rgba(255, 255, 255, 0.08);
+  --dash-border-hover: rgba(129, 140, 248, 0.42);
+  --dash-text: #f8fafc;
+  --dash-text-muted: #94a3b8;
+  --dash-text-subtle: #64748b;
+  --dash-accent: #818cf8;
+  --dash-violet: #a78bfa;
+  --dash-emerald: #10b981;
+  --dash-amber: #f59e0b;
+  --dash-rose: #f43f5e;
+  --dash-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-theme="light"] {
+  --dash-bg: #f8fafc;
+  --dash-surface: #ffffff;
+  --dash-surface-solid: #ffffff;
+  --dash-surface-hover: #f1f5f9;
+  --dash-border: #e2e8f0;
+  --dash-border-hover: rgba(79, 70, 229, 0.38);
+  --dash-text: #0f172a;
+  --dash-text-muted: #64748b;
+  --dash-text-subtle: #94a3b8;
+  --dash-accent: #4f46e5;
+  --dash-violet: #7c3aed;
+  --dash-emerald: #059669;
+  --dash-amber: #d97706;
+  --dash-rose: #e11d48;
+  --dash-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.05);
+}
+
+.dash-shell {
+  background-color: var(--dash-bg);
+  color: var(--dash-text);
+  transition: background-color 250ms ease, color 250ms ease;
+}
+
+.dash-card {
+  background: var(--dash-surface);
+  border: 1px solid var(--dash-border);
+  box-shadow: var(--dash-shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: border-color 220ms ease, background-color 250ms ease, box-shadow 250ms ease;
+}
+
+.dash-card:hover {
+  border-color: var(--dash-border-hover);
+}
+
+.dash-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes dash-orb-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(34px, 24px, 0) scale(1.06); }
+}
+
+@keyframes dash-orb-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-28px, -22px, 0) scale(1.05); }
+}
+
+.dash-orb-a {
+  animation: dash-orb-drift-a 20s ease-in-out infinite;
+}
+
+.dash-orb-b {
+  animation: dash-orb-drift-b 24s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-orb-a,
+  .dash-orb-b {
+    animation: none !important;
+  }
+  .dash-shell,
+  .dash-card {
+    transition: none !important;
+  }
+}

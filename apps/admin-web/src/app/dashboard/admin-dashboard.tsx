@@ -1,6 +1,29 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Activity,
+  Building2,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  FileWarning,
+  Layers,
+  Loader2,
+  LogOut,
+  Menu,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Sun,
+  X
+} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import ui from '../login/portal-login.module.css';
 import { useAuthSession } from '../login/use-auth-session';
 import {
@@ -14,17 +37,44 @@ import {
 
 type AdminTab = 'gyms' | 'plans' | 'audit' | 'deletions';
 type GymFilter =
-  'All' | 'NO_PLAN' | 'ACTIVE' | 'GRACE_PERIOD' | 'LOCKED' | 'SUSPENDED' | 'ARCHIVED';
+  | 'All'
+  | 'Pending'
+  | 'Active'
+  | 'Suspended'
+  | 'NO_PLAN'
+  | 'GRACE_PERIOD'
+  | 'ARCHIVED';
+
+function billingTone(state: string): string {
+  if (state === 'ACTIVE') return 'bg-emerald-500/15 text-[var(--dash-emerald)]';
+  if (state === 'GRACE_PERIOD' || state === 'PENDING_ACTIVATION')
+    return 'bg-amber-500/15 text-[var(--dash-amber)]';
+  if (state === 'NO_PLAN') return 'bg-indigo-500/15 text-[var(--dash-accent)]';
+  return 'bg-rose-500/15 text-[var(--dash-rose)]';
+}
+
+function adminTone(state: string): string {
+  if (state === 'NONE') return 'bg-slate-500/15 text-[var(--dash-text-muted)]';
+  return 'bg-rose-500/15 text-[var(--dash-rose)]';
+}
 
 export function AdminDashboard() {
+  const router = useRouter();
   const { signedIn, checking, unavailable, revalidate, logout } = useAuthSession();
   const [activeTab, setActiveTab] = useState<AdminTab>('gyms');
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
   const [gyms, setGyms] = useState<GymListItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
   const [planVersions, setPlanVersions] = useState<PlanDraftVersion[]>([]);
   const [selectedGym, setSelectedGym] = useState<GymDetail | null>(null);
+  const [confirmLifecycle, setConfirmLifecycle] = useState<{
+    gymId: string;
+    gymName: string;
+    operation: 'LOCK' | 'UNLOCK' | 'SUSPEND' | 'UNSUSPEND' | 'ARCHIVE';
+  } | null>(null);
 
   const [gymQuery, setGymQuery] = useState('');
   const [gymFilter, setGymFilter] = useState<GymFilter>('All');
@@ -33,6 +83,30 @@ export function AdminDashboard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('exgym-admin-theme');
+      const resolved = saved === 'light' ? 'light' : 'dark';
+      setTheme(resolved);
+      document.documentElement.setAttribute('data-theme', resolved);
+    } catch {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  }, []);
+
+  function toggleTheme() {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('exgym-admin-theme', next);
+      } catch {
+        /* ignore storage errors */
+      }
+      document.documentElement.setAttribute('data-theme', next);
+      return next;
+    });
+  }
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -58,6 +132,23 @@ export function AdminDashboard() {
       void refresh();
     }
   }, [signedIn, refresh]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedGym(null);
+        setConfirmLifecycle(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(''), 3500);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   async function openGymDetail(gymId: string) {
     setBusy(true);
@@ -124,19 +215,24 @@ export function AdminDashboard() {
   }
 
   async function handleLifecycle(
+    gymId: string,
     operation: 'LOCK' | 'UNLOCK' | 'SUSPEND' | 'UNSUSPEND' | 'ARCHIVE'
   ) {
-    if (!selectedGym) return;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      await platformApi(`gyms/${selectedGym.id}/lifecycle`, {
+      await platformApi(`gyms/${gymId}/lifecycle`, {
         requestKey: crypto.randomUUID(),
         operation
       });
       setNotice(`Lifecycle transition ${operation} applied.`);
-      await Promise.all([openGymDetail(selectedGym.id), refresh()]);
+      setConfirmLifecycle(null);
+      if (selectedGym?.id === gymId) {
+        await Promise.all([openGymDetail(gymId), refresh()]);
+      } else {
+        await refresh();
+      }
     } catch {
       setError(`Lifecycle transition ${operation} rejected.`);
     } finally {
@@ -205,9 +301,59 @@ export function AdminDashboard() {
     }
   }
 
+  const kpis = useMemo(() => {
+    const pending = gyms.filter(
+      (g) => g.cachedBillingState === 'NO_PLAN' || g.cachedBillingState === 'PENDING_ACTIVATION'
+    ).length;
+    const active = gyms.filter(
+      (g) =>
+        (g.cachedBillingState === 'ACTIVE' || g.cachedBillingState === 'GRACE_PERIOD') &&
+        g.administrativeState === 'NONE'
+    ).length;
+    const suspended = gyms.filter((g) => g.administrativeState !== 'NONE').length;
+    return { total: gyms.length, pending, active, suspended };
+  }, [gyms]);
+
+  const filteredGyms = useMemo(() => {
+    const q = gymQuery.trim().toLowerCase();
+    return gyms.filter((g) => {
+      if (q && !g.name.toLowerCase().includes(q) && !g.id.toLowerCase().includes(q)) return false;
+      if (gymFilter === 'Pending') {
+        return g.cachedBillingState === 'NO_PLAN' || g.cachedBillingState === 'PENDING_ACTIVATION';
+      }
+      if (gymFilter === 'Active') {
+        return (
+          (g.cachedBillingState === 'ACTIVE' || g.cachedBillingState === 'GRACE_PERIOD') &&
+          g.administrativeState === 'NONE'
+        );
+      }
+      if (gymFilter === 'Suspended') {
+        return g.administrativeState !== 'NONE';
+      }
+      if (gymFilter === 'NO_PLAN' || gymFilter === 'GRACE_PERIOD') {
+        return g.cachedBillingState === gymFilter;
+      }
+      if (gymFilter === 'ARCHIVED') {
+        return g.administrativeState === 'ARCHIVED';
+      }
+      return true;
+    });
+  }, [gymFilter, gymQuery, gyms]);
+
+  const filteredAudit = useMemo(() => {
+    const q = auditQuery.trim().toLowerCase();
+    if (!q) return auditLogs;
+    return auditLogs.filter(
+      (a) =>
+        a.action.toLowerCase().includes(q) ||
+        a.actorId.toLowerCase().includes(q) ||
+        (a.targetTenantId ?? '').toLowerCase().includes(q)
+    );
+  }, [auditLogs, auditQuery]);
+
   if (checking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">
+      <div className="dash-shell flex min-h-screen items-center justify-center text-sm text-[var(--dash-text-muted)]">
         Checking Super Admin session...
       </div>
     );
@@ -260,401 +406,719 @@ export function AdminDashboard() {
     );
   }
 
-  const filteredGyms = gyms.filter((g) => {
-    if (gymQuery.trim() && !g.name.toLowerCase().includes(gymQuery.trim().toLowerCase()))
-      return false;
-    if (gymFilter === 'NO_PLAN' || gymFilter === 'ACTIVE' || gymFilter === 'GRACE_PERIOD') {
-      return g.cachedBillingState === gymFilter;
-    }
-    if (gymFilter === 'LOCKED' || gymFilter === 'SUSPENDED' || gymFilter === 'ARCHIVED') {
-      return g.administrativeState === gymFilter;
-    }
-    return true;
-  });
+  const navItems: { id: AdminTab; label: string; icon: typeof Building2 }[] = [
+    { id: 'gyms', label: 'Gyms & Tenants', icon: Building2 },
+    { id: 'plans', label: 'SaaS Plans', icon: Layers },
+    { id: 'audit', label: 'Audit Logs', icon: Activity },
+    { id: 'deletions', label: 'Deletion Reviews', icon: FileWarning }
+  ];
 
-  const filteredAudit = auditLogs.filter((a) =>
-    auditQuery.trim()
-      ? a.action.toLowerCase().includes(auditQuery.trim().toLowerCase()) ||
-        (a.targetTenantId ?? '').includes(auditQuery.trim())
-      : true
-  );
+  async function handleSignOut() {
+    await logout();
+    router.replace('/login');
+  }
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 border-r border-slate-200 bg-white transition-transform lg:static lg:translate-x-0 ${
-          drawerOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-6">
-          <span className="text-base font-bold tracking-tight text-slate-900">ExGYM Admin</span>
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(false)}
-            className="text-xs font-medium text-slate-500 lg:hidden"
-          >
-            Close
-          </button>
-        </div>
-        <nav aria-label="Super Admin navigation" className="space-y-1 p-4">
-          {(
-            [
-              ['gyms', 'Gyms'],
-              ['plans', 'SaaS Plans'],
-              ['audit', 'Audit Logs'],
-              ['deletions', 'Deletion Reviews']
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setActiveTab(id);
-                setDrawerOpen(false);
-              }}
-              className={`flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
-                activeTab === id
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-      </aside>
+    <div className="dash-shell relative flex min-h-screen overflow-x-clip">
+      {/* Ambient Obsidian / Porcelain Mesh Orbs */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+        <div
+          className="dash-orb-a absolute -left-32 -top-32 h-[32rem] w-[32rem] rounded-full blur-3xl"
+          style={{
+            background:
+              theme === 'dark'
+                ? 'radial-gradient(circle, rgba(99,102,241,0.16), transparent 70%)'
+                : 'radial-gradient(circle, rgba(79,70,229,0.10), transparent 70%)'
+          }}
+        />
+        <div
+          className="dash-orb-b absolute -bottom-36 -right-32 h-[34rem] w-[34rem] rounded-full blur-3xl"
+          style={{
+            background:
+              theme === 'dark'
+                ? 'radial-gradient(circle, rgba(167,139,250,0.12), transparent 70%)'
+                : 'radial-gradient(circle, rgba(124,58,237,0.08), transparent 70%)'
+          }}
+        />
+      </div>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-8">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 lg:hidden"
-            >
-              Menu
-            </button>
-            <span className="text-sm font-semibold text-slate-900">Platform Control</span>
-            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-              SUPER_ADMIN
+      {/* Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[var(--dash-border)] bg-[var(--dash-surface-solid)]/90 backdrop-blur-xl transition-all duration-200 lg:static ${
+          collapsed ? 'w-20' : 'w-64'
+        } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+      >
+        <div className="flex h-16 items-center justify-between border-b border-[var(--dash-border)] px-4">
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-sm font-black text-white shadow-sm">
+              EX
             </span>
+            {!collapsed && (
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold tracking-tight text-[var(--dash-text)]">
+                  ExGYM Control
+                </p>
+                <p className="truncate text-[11px] font-medium text-[var(--dash-accent)]">
+                  Super Admin
+                </p>
+              </div>
+            )}
           </div>
           <button
             type="button"
-            onClick={() => void logout()}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            onClick={() => setCollapsed((v) => !v)}
+            className="hidden rounded-lg p-1.5 text-[var(--dash-text-muted)] hover:bg-[var(--dash-surface-hover)] hover:text-[var(--dash-text)] lg:inline-flex"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            Log out
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
           </button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            className="rounded-lg p-1.5 text-[var(--dash-text-muted)] lg:hidden"
+            aria-label="Close navigation"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 space-y-1 p-3" aria-label="Admin navigation">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileOpen(false);
+                }}
+                className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                  active
+                    ? 'text-[var(--dash-text)]'
+                    : 'text-[var(--dash-text-muted)] hover:bg-[var(--dash-surface-hover)] hover:text-[var(--dash-text)]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="admin-nav-pill"
+                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 rounded-xl border border-[var(--dash-border-hover)] bg-indigo-500/14"
+                  />
+                )}
+                <Icon
+                  className={`relative z-10 h-4 w-4 shrink-0 ${
+                    active ? 'text-[var(--dash-accent)]' : ''
+                  }`}
+                />
+                {!collapsed && <span className="relative z-10 truncate">{item.label}</span>}
+              </button>
+            );
+          })}
+        </nav>
+
+        {!collapsed && (
+          <div className="p-3">
+            <div className="dash-card rounded-xl p-3.5 text-xs">
+              <div className="flex items-center gap-2 text-[var(--dash-accent)]">
+                <ShieldCheck className="h-4 w-4" />
+                <span className="font-semibold">MFA Verified</span>
+              </div>
+              <p className="mt-1 text-[11px] text-[var(--dash-text-muted)]">
+                Isolated platform authority · Same-origin CSRF active
+              </p>
+            </div>
+          </div>
+        )}
+      </aside>
+
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs lg:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Main Content */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[var(--dash-border)] bg-[var(--dash-bg)]/80 px-4 backdrop-blur-xl lg:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="rounded-lg border border-[var(--dash-border)] p-2 text-[var(--dash-text-muted)] lg:hidden"
+              aria-label="Open navigation"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-base font-semibold tracking-tight text-[var(--dash-text)] sm:text-lg">
+                  {navItems.find((n) => n.id === activeTab)?.label ?? 'Control'}
+                </h1>
+                <span className="hidden items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--dash-accent)] sm:inline-flex">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400" />
+                  SUPER_ADMIN
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-text-muted)] transition hover:border-[var(--dash-border-hover)] hover:text-[var(--dash-text)]"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              disabled={busy}
+              aria-label="Refresh platform data"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-text-muted)] transition hover:border-[var(--dash-border-hover)] hover:text-[var(--dash-text)] disabled:opacity-50"
+            >
+              <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--dash-text-muted)] transition hover:border-rose-500/40 hover:text-[var(--dash-rose)]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+          </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-4 sm:p-8">
-          {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-              {error}
+        <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 p-4 lg:p-6">
+          <AnimatePresence>
+            {notice && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-4 py-2.5 text-xs font-semibold text-[var(--dash-emerald)]"
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{notice}</span>
+              </motion.div>
+            )}
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-[var(--dash-rose)]"
+              >
+                <span>{error}</span>
+                <button
+                  type="button"
+                  onClick={() => void refresh()}
+                  className="rounded-lg border border-rose-500/30 px-2.5 py-1 font-semibold"
+                >
+                  Retry
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Platform Overview KPIs */}
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="dash-card rounded-2xl p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-[var(--dash-text-muted)]">Total Gyms</p>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/15 text-[var(--dash-accent)]">
+                  <Building2 className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="dash-tabular mt-1.5 text-2xl font-bold text-[var(--dash-text)]">
+                {kpis.total}
+              </p>
             </div>
-          )}
-          {notice && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-              {notice}
+
+            <div className="dash-card rounded-2xl p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-[var(--dash-text-muted)]">
+                  Pending Approvals
+                </p>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-[var(--dash-amber)]">
+                  <Clock className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="dash-tabular mt-1.5 text-2xl font-bold text-[var(--dash-amber)]">
+                {kpis.pending}
+              </p>
             </div>
-          )}
+
+            <div className="dash-card rounded-2xl p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-[var(--dash-text-muted)]">
+                  Active Subscriptions
+                </p>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-[var(--dash-emerald)]">
+                  <CreditCard className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="dash-tabular mt-1.5 text-2xl font-bold text-[var(--dash-emerald)]">
+                {kpis.active}
+              </p>
+            </div>
+
+            <div className="dash-card rounded-2xl p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-[var(--dash-text-muted)]">
+                  Suspended / Locked
+                </p>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/15 text-[var(--dash-rose)]">
+                  <ShieldAlert className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="dash-tabular mt-1.5 text-2xl font-bold text-[var(--dash-rose)]">
+                {kpis.suspended}
+              </p>
+            </div>
+          </section>
 
           {activeTab === 'gyms' && (
-            <div className="space-y-5">
-              <div>
-                <h1 className="text-2xl font-semibold text-slate-900">Gyms</h1>
-                <p className="mt-1 text-sm text-slate-600">
-                  Manage tenant subscriptions, offline payments, and administrative lifecycle.
-                </p>
-              </div>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <input
-                  type="search"
-                  value={gymQuery}
-                  onChange={(e) => setGymQuery(e.target.value)}
-                  placeholder="Search gyms..."
-                  className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      'All',
-                      'NO_PLAN',
-                      'ACTIVE',
-                      'GRACE_PERIOD',
-                      'LOCKED',
-                      'SUSPENDED',
-                      'ARCHIVED'
-                    ] as const
-                  ).map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setGymFilter(f)}
-                      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${
-                        gymFilter === f
-                          ? 'bg-indigo-600 text-white'
-                          : 'border border-slate-200 bg-white text-slate-700'
-                      }`}
-                    >
-                      {f}
-                    </button>
-                  ))}
+            <div className="space-y-4">
+              {/* Search & Animated Status Filter Pills */}
+              <div className="dash-card flex flex-col gap-3 rounded-2xl p-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="relative w-full lg:max-w-xs">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dash-text-muted)]" />
+                  <input
+                    type="search"
+                    value={gymQuery}
+                    onChange={(e) => setGymQuery(e.target.value)}
+                    placeholder="Search gym name or tenant ID..."
+                    className="w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 py-2 pl-9 pr-3 text-xs text-[var(--dash-text)] placeholder:text-[var(--dash-text-muted)] focus:border-[var(--dash-border-hover)] focus:outline-none"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 p-1">
+                  {(['All', 'Pending', 'Active', 'Suspended', 'NO_PLAN', 'GRACE_PERIOD', 'ARCHIVED'] as const).map(
+                    (f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setGymFilter(f)}
+                        className={`relative rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                          gymFilter === f
+                            ? 'text-white'
+                            : 'text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]'
+                        }`}
+                      >
+                        {gymFilter === f && (
+                          <motion.span
+                            layoutId="admin-gym-filter"
+                            className="absolute inset-0 rounded-lg bg-indigo-500"
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                          />
+                        )}
+                        <span className="relative z-10">{f}</span>
+                      </button>
+                    )
+                  )}
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <tr>
-                      <th className="px-4 py-3">Gym</th>
-                      <th className="px-4 py-3">Billing</th>
-                      <th className="px-4 py-3">Admin Status</th>
-                      <th className="px-4 py-3 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredGyms.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
-                          No gyms found.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredGyms.map((g) => (
-                        <tr key={g.id} className="hover:bg-slate-50">
-                          <td className="px-4 py-3 font-medium text-slate-900">
-                            {g.name}
-                            <p className="font-mono text-xs text-slate-400">{g.id}</p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                              {g.cachedBillingState}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                              {g.administrativeState}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => void openGymDetail(g.id)}
-                              className="text-xs font-medium text-indigo-600 hover:text-indigo-800"
+              {filteredGyms.length === 0 ? (
+                <div className="dash-card rounded-2xl p-10 text-center text-xs text-[var(--dash-text-muted)]">
+                  No gyms match your current search or filter.
+                </div>
+              ) : (
+                <>
+                  {/* Desktop Table */}
+                  <div className="dash-card hidden overflow-hidden rounded-2xl md:block">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-[var(--dash-border)] text-[var(--dash-text-muted)]">
+                            <th className="px-5 py-3.5 font-medium">Gym / Tenant</th>
+                            <th className="px-4 py-3.5 font-medium">Billing State</th>
+                            <th className="px-4 py-3.5 font-medium">Admin State</th>
+                            <th className="px-4 py-3.5 font-medium">Subscription</th>
+                            <th className="px-5 py-3.5 text-right font-medium">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--dash-border)]">
+                          {filteredGyms.map((g) => (
+                            <tr
+                              key={g.id}
+                              className="transition-colors hover:bg-[var(--dash-surface-hover)]"
                             >
-                              Manage
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                              <td className="px-5 py-3.5">
+                                <p className="font-semibold text-[var(--dash-text)]">{g.name}</p>
+                                <p className="dash-tabular font-mono text-[11px] text-[var(--dash-text-muted)]">
+                                  {g.id}
+                                </p>
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <span
+                                  className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${billingTone(
+                                    g.cachedBillingState
+                                  )}`}
+                                >
+                                  {g.cachedBillingState}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <span
+                                  className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${adminTone(
+                                    g.administrativeState
+                                  )}`}
+                                >
+                                  {g.administrativeState}
+                                </span>
+                              </td>
+                              <td className="dash-tabular px-4 py-3.5 font-mono text-[var(--dash-text-muted)]">
+                                {g.subscriptionId ? g.subscriptionId.slice(0, 12) : 'None'}
+                              </td>
+                              <td className="px-5 py-3.5 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => void openGymDetail(g.id)}
+                                    className="rounded-lg bg-indigo-500/15 px-3 py-1.5 text-[11px] font-semibold text-[var(--dash-accent)] hover:bg-indigo-500/25"
+                                  >
+                                    Manage
+                                  </button>
+                                  {g.administrativeState === 'NONE' ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setConfirmLifecycle({
+                                          gymId: g.id,
+                                          gymName: g.name,
+                                          operation: 'SUSPEND'
+                                        })
+                                      }
+                                      className="rounded-lg border border-rose-500/30 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--dash-rose)] hover:bg-rose-500/15"
+                                    >
+                                      Suspend
+                                    </button>
+                                  ) : (
+                                    g.administrativeState !== 'ARCHIVED' && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setConfirmLifecycle({
+                                            gymId: g.id,
+                                            gymName: g.name,
+                                            operation:
+                                              g.administrativeState === 'LOCKED'
+                                                ? 'UNLOCK'
+                                                : 'UNSUSPEND'
+                                          })
+                                        }
+                                        className="rounded-lg border border-emerald-500/30 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--dash-emerald)] hover:bg-emerald-500/15"
+                                      >
+                                        Restore
+                                      </button>
+                                    )
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Mobile Card List */}
+                  <div className="grid gap-3 md:hidden">
+                    {filteredGyms.map((g) => (
+                      <div key={g.id} className="dash-card rounded-2xl p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-semibold text-[var(--dash-text)]">
+                              {g.name}
+                            </p>
+                            <p className="dash-tabular font-mono text-[11px] text-[var(--dash-text-muted)]">
+                              {g.id.slice(0, 14)}
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${billingTone(
+                              g.cachedBillingState
+                            )}`}
+                          >
+                            {g.cachedBillingState}
+                          </span>
+                        </div>
+                        <div className="mt-3 flex items-center justify-between border-t border-[var(--dash-border)] pt-3">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${adminTone(
+                              g.administrativeState
+                            )}`}
+                          >
+                            Admin: {g.administrativeState}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void openGymDetail(g.id)}
+                            className="rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white"
+                          >
+                            Manage
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
           {activeTab === 'plans' && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-2xl font-semibold text-slate-900">SaaS Plans</h1>
-                <p className="mt-1 text-sm text-slate-600">
-                  View and append unpublished SaaS plan versions.
-                </p>
-              </div>
-              <form
-                onSubmit={handleCreatePlanVersion}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4"
-              >
-                <h2 className="text-base font-semibold text-slate-900">
-                  Create Draft Plan Version
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div className="dash-card rounded-2xl p-5">
+                <h2 className="text-sm font-semibold text-[var(--dash-text)]">
+                  SaaS Plan Versions
                 </h2>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <select
-                    name="tier"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="Starter">Starter</option>
-                    <option value="Growth">Growth</option>
-                    <option value="Multi-Branch">Multi-Branch</option>
-                  </select>
-                  <select
-                    name="billingOption"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="MONTHLY">MONTHLY</option>
-                    <option value="ANNUAL">ANNUAL</option>
-                  </select>
-                  <input
-                    name="priceInr"
-                    type="number"
-                    min={0}
-                    defaultValue={499}
-                    placeholder="Price (INR)"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                  <input
-                    name="version"
-                    type="number"
-                    min={1}
-                    defaultValue={1}
-                    placeholder="Version"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                  <input
-                    name="branchLimit"
-                    type="number"
-                    min={1}
-                    defaultValue={1}
-                    placeholder="Branches"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                  <input
-                    name="memberLimit"
-                    type="number"
-                    min={1}
-                    defaultValue={250}
-                    placeholder="Members"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                <div className="mt-4 space-y-2.5">
+                  {planVersions.length === 0 ? (
+                    <p className="text-xs text-[var(--dash-text-muted)]">
+                      No draft plan versions loaded.
+                    </p>
+                  ) : (
+                    planVersions.map((pv) => (
+                      <div
+                        key={`${pv.tier}:${pv.billingOption}:${pv.version}`}
+                        className="flex items-center justify-between rounded-xl border border-[var(--dash-border)] px-4 py-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-semibold text-[var(--dash-text)]">
+                            {pv.tier} · {pv.billingOption} (v{pv.version})
+                          </p>
+                          <p className="dash-tabular text-[var(--dash-text-muted)]">
+                            Members: {pv.memberLimit ?? '—'} · Staff: {pv.staffLimit ?? '—'}
+                          </p>
+                        </div>
+                        <span className="dash-tabular font-bold text-[var(--dash-accent)]">
+                          {formatInr(pv.pricePaise)}
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-                >
-                  Append Plan Version
-                </button>
-              </form>
+              </div>
 
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {planVersions.map((v, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
-                  >
-                    <p className="font-semibold text-slate-900">
-                      {v.tier} · {v.billingOption} (v{v.version})
-                    </p>
-                    <p className="mt-1 text-lg font-semibold text-indigo-700">
-                      {formatInr(v.pricePaise)}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Branches: {v.branchLimit ?? '—'} · Members: {v.memberLimit ?? '—'} · Staff:{' '}
-                      {v.staffLimit ?? '—'}
-                    </p>
+              <div className="dash-card rounded-2xl p-5">
+                <h2 className="text-sm font-semibold text-[var(--dash-text)]">
+                  Append Draft Plan Version
+                </h2>
+                <form onSubmit={handleCreatePlanVersion} className="mt-4 space-y-3 text-xs">
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block font-medium text-[var(--dash-text-muted)]">
+                      Tier
+                      <input
+                        name="tier"
+                        defaultValue="Starter"
+                        required
+                        className="mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
+                      />
+                    </label>
+                    <label className="block font-medium text-[var(--dash-text-muted)]">
+                      Billing Option
+                      <select
+                        name="billingOption"
+                        defaultValue="MONTHLY"
+                        className="mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-solid)] px-3 py-2 text-sm text-[var(--dash-text)]"
+                      >
+                        <option value="MONTHLY">MONTHLY</option>
+                        <option value="ANNUAL">ANNUAL</option>
+                      </select>
+                    </label>
                   </div>
-                ))}
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block font-medium text-[var(--dash-text-muted)]">
+                      Version
+                      <input
+                        name="version"
+                        type="number"
+                        defaultValue={1}
+                        required
+                        className="dash-tabular mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
+                      />
+                    </label>
+                    <label className="block font-medium text-[var(--dash-text-muted)]">
+                      Price (INR)
+                      <input
+                        name="priceInr"
+                        type="number"
+                        defaultValue={499}
+                        required
+                        className="dash-tabular mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <label className="block font-medium text-[var(--dash-text-muted)]">
+                      Branches
+                      <input
+                        name="branchLimit"
+                        type="number"
+                        defaultValue={1}
+                        required
+                        className="dash-tabular mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
+                      />
+                    </label>
+                    <label className="block font-medium text-[var(--dash-text-muted)]">
+                      Members
+                      <input
+                        name="memberLimit"
+                        type="number"
+                        defaultValue={250}
+                        required
+                        className="dash-tabular mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
+                      />
+                    </label>
+                    <label className="block font-medium text-[var(--dash-text-muted)]">
+                      Staff
+                      <input
+                        name="staffLimit"
+                        type="number"
+                        defaultValue={3}
+                        required
+                        className="dash-tabular mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full rounded-xl bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-400 disabled:opacity-50"
+                  >
+                    Create Draft Version
+                  </button>
+                </form>
               </div>
             </div>
           )}
 
           {activeTab === 'audit' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-2xl font-semibold text-slate-900">Audit Logs</h1>
-                  <p className="mt-1 text-sm text-slate-600">Immutable platform action history.</p>
-                </div>
+              <div className="dash-card rounded-2xl p-4">
                 <input
                   type="search"
                   value={auditQuery}
                   onChange={(e) => setAuditQuery(e.target.value)}
-                  placeholder="Filter by action or gym ID..."
-                  className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  placeholder="Filter audit logs by action, actor, or tenant ID..."
+                  className="w-full max-w-sm rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3.5 py-2 text-xs text-[var(--dash-text)] placeholder:text-[var(--dash-text-muted)] focus:border-[var(--dash-border-hover)] focus:outline-none"
                 />
               </div>
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <tr>
-                      <th className="px-4 py-3">Timestamp</th>
-                      <th className="px-4 py-3">Action</th>
-                      <th className="px-4 py-3">Actor</th>
-                      <th className="px-4 py-3">Target Gym</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredAudit.map((a) => (
-                      <tr key={a.id}>
-                        <td className="px-4 py-3 text-xs text-slate-500">{a.createdAt}</td>
-                        <td className="px-4 py-3 font-medium text-slate-900">{a.action}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-slate-600">{a.actorId}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                          {a.targetTenantId ?? '—'}
-                        </td>
+              <div className="dash-card overflow-hidden rounded-2xl">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--dash-border)] text-[var(--dash-text-muted)]">
+                        <th className="px-5 py-3.5 font-medium">Action</th>
+                        <th className="px-4 py-3.5 font-medium">Actor</th>
+                        <th className="px-4 py-3.5 font-medium">Target Tenant</th>
+                        <th className="px-5 py-3.5 font-medium">Timestamp</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--dash-border)]">
+                      {filteredAudit.map((a) => (
+                        <tr
+                          key={a.id}
+                          className="transition-colors hover:bg-[var(--dash-surface-hover)]"
+                        >
+                          <td className="px-5 py-3 font-semibold text-[var(--dash-text)]">
+                            {a.action}
+                          </td>
+                          <td className="dash-tabular px-4 py-3 font-mono text-[var(--dash-text-muted)]">
+                            {a.actorId.slice(0, 12)}
+                          </td>
+                          <td className="dash-tabular px-4 py-3 font-mono text-[var(--dash-text-muted)]">
+                            {a.targetTenantId ? a.targetTenantId.slice(0, 12) : '—'}
+                          </td>
+                          <td className="dash-tabular px-5 py-3 text-[var(--dash-text-muted)]">
+                            {a.createdAt}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
 
           {activeTab === 'deletions' && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-2xl font-semibold text-slate-900">Deletion Reviews</h1>
-                <p className="mt-1 text-sm text-slate-600">
-                  Request and review archived gym deletion eligibility.
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div className="dash-card rounded-2xl p-5">
+                <h2 className="text-sm font-semibold text-[var(--dash-text)]">
+                  Request Deletion Review
+                </h2>
+                <p className="mt-1 text-xs text-[var(--dash-text-muted)]">
+                  Target gym must already be in ARCHIVED state.
                 </p>
-              </div>
-              <div className="grid gap-6 lg:grid-cols-2">
-                <form
-                  onSubmit={handleRequestDeletion}
-                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4"
-                >
-                  <h2 className="text-base font-semibold text-slate-900">
-                    Request Archive Deletion Review
-                  </h2>
-                  <input
-                    name="tenantId"
-                    placeholder="Archived Tenant UUID"
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                <form onSubmit={handleRequestDeletion} className="mt-4 space-y-3 text-xs">
+                  <label className="block font-medium text-[var(--dash-text-muted)]">
+                    Tenant UUID
+                    <input
+                      name="tenantId"
+                      required
+                      placeholder="00000000-0000-0000-0000-000000000000"
+                      className="mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
+                    />
+                  </label>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white"
+                    className="rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-400 disabled:opacity-50"
                   >
-                    Create Review Request
+                    Create Deletion Request
                   </button>
                 </form>
+              </div>
 
-                <form
-                  onSubmit={handleReviewDeletion}
-                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4"
-                >
-                  <h2 className="text-base font-semibold text-slate-900">
-                    Approve / Hold Deletion Request
-                  </h2>
-                  <input
-                    name="deletionId"
-                    placeholder="Deletion Request UUID"
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                  <select
-                    name="decision"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="APPROVE">APPROVE</option>
-                    <option value="HOLD">HOLD</option>
-                  </select>
-                  <input
-                    name="holdReason"
-                    placeholder="Hold reason (if HOLD)"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+              <div className="dash-card rounded-2xl p-5">
+                <h2 className="text-sm font-semibold text-[var(--dash-text)]">
+                  Submit Deletion Review Decision
+                </h2>
+                <form onSubmit={handleReviewDeletion} className="mt-4 space-y-3 text-xs">
+                  <label className="block font-medium text-[var(--dash-text-muted)]">
+                    Deletion Request ID
+                    <input
+                      name="deletionId"
+                      required
+                      className="mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
+                    />
+                  </label>
+                  <label className="block font-medium text-[var(--dash-text-muted)]">
+                    Decision
+                    <select
+                      name="decision"
+                      className="mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-solid)] px-3 py-2 text-sm text-[var(--dash-text)]"
+                    >
+                      <option value="HOLD">HOLD</option>
+                      <option value="APPROVE">APPROVE</option>
+                    </select>
+                  </label>
+                  <label className="block font-medium text-[var(--dash-text-muted)]">
+                    Hold Reason (if HOLD)
+                    <input
+                      name="holdReason"
+                      className="mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
+                    />
+                  </label>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+                    className="rounded-xl bg-rose-500 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-50"
                   >
-                    Submit Decision
+                    Submit Review
                   </button>
                 </form>
               </div>
@@ -663,131 +1127,230 @@ export function AdminDashboard() {
         </main>
       </div>
 
-      {selectedGym && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30">
-          <div className="h-full w-full max-w-lg overflow-y-auto border-l border-slate-200 bg-white p-6 shadow-xl space-y-6">
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">{selectedGym.name}</h2>
-                <p className="text-xs text-slate-500">
-                  Billing: {selectedGym.projection.state} · Admin: {selectedGym.administrativeState}
-                </p>
+      {/* Slide-Over Drawer: Gym Detail & Subscription Controls */}
+      <AnimatePresence>
+        {selectedGym && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-xs"
+            onClick={() => setSelectedGym(null)}
+          >
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+              className="flex h-full w-full max-w-xl flex-col border-l border-[var(--dash-border)] bg-[var(--dash-surface-solid)] p-6 shadow-2xl overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between border-b border-[var(--dash-border)] pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-[var(--dash-text)]">
+                    {selectedGym.name}
+                  </h2>
+                  <p className="dash-tabular mt-0.5 font-mono text-[11px] text-[var(--dash-text-muted)]">
+                    {selectedGym.id}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedGym(null)}
+                  aria-label="Close drawer"
+                  className="rounded-lg border border-[var(--dash-border)] p-1.5 text-[var(--dash-text-muted)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedGym(null)}
-                className="text-sm font-medium text-slate-500"
-              >
-                Close
-              </button>
-            </div>
 
-            <form
-              onSubmit={handleAppendPeriod}
-              className="rounded-xl border border-slate-200 p-4 space-y-3"
-            >
-              <h3 className="text-sm font-semibold text-slate-900">Activate / Append Period</h3>
-              <select
-                name="source"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              >
-                <option value="MANUAL_PILOT">MANUAL_PILOT (14 days)</option>
-                <option value="OFFLINE_RECEIPT">OFFLINE_RECEIPT</option>
-              </select>
-              <input
-                name="planVersionId"
-                defaultValue={selectedGym.version ?? ''}
-                placeholder="Plan Version UUID"
-                required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                name="targetCycle"
-                defaultValue="2027-01"
-                placeholder="Target Cycle (e.g. 2027-01)"
-                required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                name="paymentId"
-                placeholder="Payment UUID (for OFFLINE_RECEIPT)"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white"
-              >
-                Append Period
-              </button>
-            </form>
+              <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl border border-[var(--dash-border)] p-3">
+                  <p className="text-[var(--dash-text-muted)]">Billing Projection</p>
+                  <p className="mt-1 font-bold text-[var(--dash-text)]">
+                    {selectedGym.projection.state}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--dash-border)] p-3">
+                  <p className="text-[var(--dash-text-muted)]">Admin State</p>
+                  <p className="mt-1 font-bold text-[var(--dash-text)]">
+                    {selectedGym.administrativeState}
+                  </p>
+                </div>
+              </div>
 
-            <form
-              onSubmit={handleOfflinePayment}
-              className="rounded-xl border border-slate-200 p-4 space-y-3"
-            >
-              <h3 className="text-sm font-semibold text-slate-900">Record Offline Payment</h3>
-              <input
-                name="amountInr"
-                type="number"
-                min={1}
-                step="0.01"
-                placeholder="Amount (INR)"
-                required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                name="receiptRef"
-                placeholder="Receipt / UTR Reference"
-                required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                name="targetCycle"
-                defaultValue="2027-01"
-                placeholder="Target Cycle"
-                required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                name="planVersionId"
-                defaultValue={selectedGym.version ?? ''}
-                placeholder="Plan Version UUID"
-                required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800"
+              <form
+                onSubmit={handleAppendPeriod}
+                className="mt-5 space-y-3 rounded-xl border border-[var(--dash-border)] p-4 text-xs"
               >
-                Record Offline Payment
-              </button>
-            </form>
-
-            <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-              <h3 className="text-sm font-semibold text-slate-900">Lifecycle Controls</h3>
-              <div className="flex flex-wrap gap-2">
-                {(['LOCK', 'UNLOCK', 'SUSPEND', 'UNSUSPEND', 'ARCHIVE'] as const).map((op) => (
-                  <button
-                    key={op}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleLifecycle(op)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
-                      op === 'ARCHIVE' || op === 'LOCK'
-                        ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                        : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
+                <h3 className="font-semibold text-[var(--dash-text)]">
+                  Activate / Append Subscription Period
+                </h3>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    name="planVersionId"
+                    defaultValue={selectedGym.version ?? ''}
+                    placeholder="Plan Version UUID"
+                    required
+                    className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-xs text-[var(--dash-text)]"
+                  />
+                  <input
+                    name="targetCycle"
+                    defaultValue="2027-01"
+                    placeholder="YYYY-MM"
+                    required
+                    className="dash-tabular rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-xs text-[var(--dash-text)]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <select
+                    name="source"
+                    className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-solid)] px-3 py-2 text-xs text-[var(--dash-text)]"
                   >
-                    {op}
-                  </button>
-                ))}
+                    <option value="MANUAL_PILOT">MANUAL_PILOT (14 days)</option>
+                    <option value="OFFLINE_RECEIPT">OFFLINE_RECEIPT</option>
+                  </select>
+                  <input
+                    name="paymentId"
+                    placeholder="Offline Payment UUID (optional)"
+                    className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-xs text-[var(--dash-text)]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-2 font-semibold text-white hover:bg-indigo-400 disabled:opacity-50"
+                >
+                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Append Period
+                </button>
+              </form>
+
+              <form
+                onSubmit={handleOfflinePayment}
+                className="mt-4 space-y-3 rounded-xl border border-[var(--dash-border)] p-4 text-xs"
+              >
+                <h3 className="font-semibold text-[var(--dash-text)]">Record Offline Payment</h3>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    name="amountInr"
+                    type="number"
+                    min="1"
+                    placeholder="Amount (INR)"
+                    required
+                    className="dash-tabular rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-xs text-[var(--dash-text)]"
+                  />
+                  <input
+                    name="receiptRef"
+                    placeholder="Bank / UPI Receipt Ref"
+                    required
+                    className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-xs text-[var(--dash-text)]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    name="planVersionId"
+                    defaultValue={selectedGym.version ?? ''}
+                    placeholder="Plan Version UUID"
+                    required
+                    className="rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-xs text-[var(--dash-text)]"
+                  />
+                  <input
+                    name="targetCycle"
+                    defaultValue="2027-01"
+                    placeholder="YYYY-MM"
+                    required
+                    className="dash-tabular rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-xs text-[var(--dash-text)]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-xl bg-emerald-500 px-3.5 py-2 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                >
+                  Record Offline Payment
+                </button>
+              </form>
+
+              <div className="mt-4 rounded-xl border border-[var(--dash-border)] p-4 text-xs">
+                <h3 className="font-semibold text-[var(--dash-text)]">Lifecycle Controls</h3>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(['LOCK', 'UNLOCK', 'SUSPEND', 'UNSUSPEND', 'ARCHIVE'] as const).map((op) => (
+                    <button
+                      key={op}
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setConfirmLifecycle({
+                          gymId: selectedGym.id,
+                          gymName: selectedGym.name,
+                          operation: op
+                        })
+                      }
+                      className={`rounded-xl border px-3 py-1.5 font-semibold disabled:opacity-50 ${
+                        op === 'ARCHIVE' || op === 'SUSPEND'
+                          ? 'border-rose-500/30 bg-rose-500/10 text-[var(--dash-rose)]'
+                          : 'border-[var(--dash-border)] text-[var(--dash-text)] hover:border-[var(--dash-border-hover)]'
+                      }`}
+                    >
+                      {op}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Lifecycle Confirmation Modal */}
+      <AnimatePresence>
+        {confirmLifecycle && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+            onClick={() => setConfirmLifecycle(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              className="dash-card w-full max-w-sm rounded-2xl p-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className="text-base font-semibold text-[var(--dash-text)]">
+                Confirm {confirmLifecycle.operation}
+              </h2>
+              <p className="mt-2 text-xs leading-relaxed text-[var(--dash-text-muted)]">
+                Apply <strong>{confirmLifecycle.operation}</strong> to{' '}
+                <strong>{confirmLifecycle.gymName}</strong>? This action is audited immediately.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmLifecycle(null)}
+                  className="rounded-xl border border-[var(--dash-border)] px-3.5 py-2 text-xs font-semibold text-[var(--dash-text-muted)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void handleLifecycle(confirmLifecycle.gymId, confirmLifecycle.operation)
+                  }
+                  className="rounded-xl bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-400 disabled:opacity-50"
+                >
+                  {busy ? 'Applying…' : `Confirm ${confirmLifecycle.operation}`}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
