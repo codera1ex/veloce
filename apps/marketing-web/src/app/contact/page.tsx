@@ -9,8 +9,6 @@ import {
   FITMANTRA_WHATSAPP_E164
 } from './contact-form';
 
-export const dynamic = 'force-dynamic';
-
 export const metadata: Metadata = {
   title: 'Connect with FitMantra — Demo & Gym Onboarding',
   description:

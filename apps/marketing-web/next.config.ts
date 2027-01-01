@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: { unoptimized: true },
   outputFileTracingRoot: process.cwd() + '/../..',
-  ...(process.env.NEXT_OUTPUT_STANDALONE === '1' ? { output: 'standalone' as const } : {}),
+  output: process.env.NEXT_OUTPUT_STANDALONE === '1' ? 'standalone' : 'export',
   transpilePackages: ['@gym-erp/config', '@gym-erp/contracts', '@gym-erp/validation'],
   async headers() {
     return [

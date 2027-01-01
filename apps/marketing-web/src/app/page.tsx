@@ -2,8 +2,6 @@ import Link from 'next/link';
 import { readPublicWebOrigins } from '@gym-erp/config';
 import { PricingSection } from './pricing-section';
 
-export const dynamic = 'force-dynamic';
-
 export default function MarketingHomePage() {
   const origins = readPublicWebOrigins({ GYM_WEB_ORIGIN: process.env.NEXT_PUBLIC_GYM_ORIGIN });
   const registerHref = origins.gymWebOrigin + '/register';

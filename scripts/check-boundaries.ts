@@ -46,7 +46,7 @@ function collectSourceFiles(dirPath: string): string[] {
   const entries = fs.readdirSync(dirPath, { withFileTypes: true });
   const files: string[] = [];
   for (const entry of entries) {
-    if (entry.name === 'node_modules' || entry.name === '.next' || (entry.name === 'fixtures' && dirPath === path.join(WORKSPACE_ROOT,'packages/testing'))) {
+    if (entry.name === 'node_modules' || entry.name === '.next' || entry.name === 'out' || (entry.name === 'fixtures' && dirPath === path.join(WORKSPACE_ROOT,'packages/testing'))) {
       continue;
     }
     const full = path.join(dirPath, entry.name);

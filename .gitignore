@@ -10,6 +10,7 @@
 *service-account*.json
 node_modules/
 .next/
+out/
 .expo/
 dist/
 build/
