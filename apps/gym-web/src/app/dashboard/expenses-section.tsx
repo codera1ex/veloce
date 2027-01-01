@@ -13,7 +13,7 @@ import {
   Wallet,
   X
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Bar,
   BarChart,
@@ -27,7 +27,7 @@ import {
   XAxis,
   YAxis
 } from 'recharts';
-import { formatInr, gymApi, type FinanceReport, type OperationsView } from './api';
+import { formatInr, gymApi, parseInrToPaise, type FinanceReport, type OperationsView } from './api';
 
 const EXPENSE_CATEGORIES = [
   'Rent',
@@ -82,6 +82,7 @@ export function ExpensesSection({ view, report, onRefresh }: ExpensesSectionProp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const pendingExpenseRef = useRef<{ key: string; requestRef: string } | null>(null);
 
   const isOwner = view.role === 'OWNER';
 
@@ -165,21 +166,31 @@ export function ExpensesSection({ view, report, onRefresh }: ExpensesSectionProp
 
   async function handleAddExpense(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const paiseNum = Math.round(Number(amountInput || 0) * 100);
+    const paiseNum = parseInrToPaise(amountInput);
     if (!Number.isFinite(paiseNum) || paiseNum <= 0) {
       setError('Enter a valid expense amount.');
       return;
     }
+    const targetDate = dateInput || view.today;
+    const categoryVal = noteInput.trim() ? `${categoryInput} · ${noteInput.trim()}` : categoryInput;
+    const idempKey = JSON.stringify([targetDate, categoryVal, paiseNum]);
+    const reqId =
+      pendingExpenseRef.current?.key === idempKey
+        ? pendingExpenseRef.current.requestRef
+        : crypto.randomUUID();
+    pendingExpenseRef.current = { key: idempKey, requestRef: reqId };
+
     setBusy(true);
     setError('');
     try {
       await gymApi('operations', {
         op: 'expense',
-        request: crypto.randomUUID(),
-        date: dateInput || view.today,
-        category: noteInput.trim() ? `${categoryInput} · ${noteInput.trim()}` : categoryInput,
+        request: reqId,
+        date: targetDate,
+        category: categoryVal,
         amountPaise: String(paiseNum)
       });
+      pendingExpenseRef.current = null;
       await onRefresh();
       setToast(`Recorded ${categoryInput} expense (${formatInr(String(paiseNum))}).`);
       setAmountInput('');

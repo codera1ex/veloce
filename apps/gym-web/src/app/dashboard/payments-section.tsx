@@ -16,11 +16,12 @@ import {
   Wallet,
   X
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   formatInr,
   gymApi,
   hasPermission,
+  parseInrToPaise,
   type FinanceBalance,
   type FinanceReport,
   type OperationsView
@@ -97,6 +98,11 @@ export function PaymentsSection({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const [staffBalances, setStaffBalances] = useState<FinanceBalance[]>([]);
+  const [duesLoading, setDuesLoading] = useState(false);
+  const [duesError, setDuesError] = useState('');
+  const pendingCollectRef = useRef<{ key: string; requestRef: string } | null>(null);
+  const pendingReverseRef = useRef<{ key: string; requestRef: string } | null>(null);
 
   const isOwner = view.role === 'OWNER';
   const canRecord = !view.readOnly && hasPermission(view, 'payments.record');
@@ -104,10 +110,54 @@ export function PaymentsSection({
   const members = useMemo(() => view.members ?? [], [view.members]);
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
 
-  const openBalances = useMemo(
-    () => (report?.balances ?? []).filter((b) => parsePaise(b.outstandingPaise) > 0),
-    [report]
-  );
+  useEffect(() => {
+    if (isOwner || !canRecord || report) {
+      setStaffBalances([]);
+      setDuesLoading(false);
+      setDuesError('');
+      return;
+    }
+    const candidates = members.filter((m) => !m.archived && m.terms.length > 0);
+    if (candidates.length === 0) {
+      setStaffBalances([]);
+      setDuesLoading(false);
+      setDuesError('');
+      return;
+    }
+    let cancelled = false;
+    setDuesLoading(true);
+    setDuesError('');
+    void Promise.allSettled(
+      candidates.map((m) => gymApi<FinanceReport>('operations', { op: 'dues', member: m.id }))
+    )
+      .then((results) => {
+        if (cancelled) return;
+        const collected: FinanceBalance[] = [];
+        let anyFailed = false;
+        for (const res of results) {
+          if (res.status === 'fulfilled') {
+            collected.push(...(res.value.balances ?? []));
+          } else {
+            anyFailed = true;
+          }
+        }
+        setStaffBalances(collected);
+        if (anyFailed && collected.length === 0) {
+          setDuesError('Unable to load member dues.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDuesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOwner, canRecord, report, members]);
+
+  const openBalances = useMemo(() => {
+    const source = report ? report.balances ?? [] : staffBalances;
+    return source.filter((b) => parsePaise(b.outstandingPaise) > 0);
+  }, [report, staffBalances]);
 
   const paymentHistory = useMemo(
     () =>
@@ -203,7 +253,7 @@ export function PaymentsSection({
       setError('Select an open member balance.');
       return;
     }
-    const paiseNum = Math.round(Number(amountInput || 0) * 100);
+    const paiseNum = parseInrToPaise(amountInput);
     if (!Number.isFinite(paiseNum) || paiseNum <= 0) {
       setError('Enter a valid INR amount.');
       return;
@@ -211,19 +261,27 @@ export function PaymentsSection({
     const paise = String(paiseNum);
     const member = memberById.get(selectedBalance.member);
     const latestPlan = member?.terms[member.terms.length - 1]?.name ?? 'Membership';
+    const targetDate = paymentDate || view.today;
+    const idempKey = JSON.stringify([selectedBalance.member, selectedBalance.charge, targetDate, paise]);
+    const reqId =
+      pendingCollectRef.current?.key === idempKey
+        ? pendingCollectRef.current.requestRef
+        : crypto.randomUUID();
+    pendingCollectRef.current = { key: idempKey, requestRef: reqId };
 
     setBusy(true);
     setError('');
     try {
-      const reqId = crypto.randomUUID();
       await gymApi('operations', {
         op: 'pay',
         request: reqId,
         member: selectedBalance.member,
-        date: paymentDate || view.today,
+        date: targetDate,
         amountPaise: paise,
-        allocations: [{ charge: selectedBalance.charge, amountPaise: paise }]
+        allocations: [{ charge: selectedBalance.charge, amountPaise: paise }],
+        replaces: null
       });
+      pendingCollectRef.current = null;
       await onRefresh();
       onCloseCollectModal();
       setToast(`Collected ${formatInr(paise)} from ${member?.name ?? 'Member'}.`);
@@ -233,7 +291,7 @@ export function PaymentsSection({
         plan: latestPlan,
         amount: formatInr(paise),
         mode: paymentMode,
-        date: paymentDate || view.today,
+        date: targetDate,
         ref: reference.trim() || 'Recorded'
       });
     } catch {
@@ -246,16 +304,23 @@ export function PaymentsSection({
   async function handleReverseSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!reversingId) return;
+    const idempKey = JSON.stringify([reversingId, reverseReason]);
+    const reqId =
+      pendingReverseRef.current?.key === idempKey
+        ? pendingReverseRef.current.requestRef
+        : crypto.randomUUID();
+    pendingReverseRef.current = { key: idempKey, requestRef: reqId };
+
     setBusy(true);
     setError('');
     try {
       await gymApi('operations', {
         op: 'reverse',
-        request: crypto.randomUUID(),
+        request: reqId,
         payment: reversingId,
-        date: view.today,
         reason: reverseReason
       });
+      pendingReverseRef.current = null;
       await onRefresh();
       setToast('Payment reversal recorded.');
       setReversingId(null);
@@ -394,7 +459,19 @@ export function PaymentsSection({
 
       {/* Pending Dues View */}
       {tab === 'dues' ? (
-        openBalances.length === 0 ? (
+        duesLoading ? (
+          <div className="dash-card rounded-2xl p-10 text-center text-xs text-[var(--dash-text-muted)]">
+            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-[var(--dash-accent)]" />
+            Loading member dues…
+          </div>
+        ) : duesError ? (
+          <div
+            role="alert"
+            className="dash-card rounded-2xl border border-rose-500/30 p-8 text-center text-xs text-[var(--dash-rose)]"
+          >
+            {duesError}
+          </div>
+        ) : openBalances.length === 0 ? (
           <div className="dash-card rounded-2xl p-10 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-[var(--dash-accent)]">
               <CheckCircle2 className="h-6 w-6" />

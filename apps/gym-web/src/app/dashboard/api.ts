@@ -101,6 +101,17 @@ export const STAFF_PERMISSION_KEYS = [
   'recovery.issue'
 ] as const;
 
+export function parseInrToPaise(raw: string): number {
+  const trimmed = raw.trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) return NaN;
+  const [rupeesPart = '0', paisePart = ''] = trimmed.split('.');
+  const rupees = Number(rupeesPart);
+  const paise = Number(paisePart.padEnd(2, '0'));
+  if (!Number.isSafeInteger(rupees) || !Number.isSafeInteger(paise)) return NaN;
+  const total = rupees * 100 + paise;
+  return Number.isSafeInteger(total) ? total : NaN;
+}
+
 export function formatInr(paise: string | null | undefined): string {
   if (!paise) return '₹0.00';
   try {

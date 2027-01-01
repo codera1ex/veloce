@@ -13,8 +13,8 @@ import {
   Users,
   X
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { formatInr, gymApi, type OperationsView, type PlanTerm } from './api';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { formatInr, gymApi, parseInrToPaise, type OperationsView, type PlanTerm } from './api';
 
 type PlanFilter = 'active' | 'all';
 
@@ -46,6 +46,7 @@ export function PlansSection({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const pendingPlanRef = useRef<{ key: string; requestRef: string } | null>(null);
 
   const isOwner = view.role === 'OWNER' && !view.readOnly;
   const plans = useMemo(() => view.plans ?? [], [view.plans]);
@@ -103,29 +104,53 @@ export function PlansSection({
     setBusy(true);
     setError('');
     const data = new FormData(e.currentTarget);
-    const priceInr = Number(data.get('priceInr') ?? 0);
+    const paiseNum = parseInrToPaise(String(data.get('priceInr') ?? ''));
     const durationValue = Number(data.get('durationValue') ?? 1);
     const durationUnit = String(data.get('durationUnit') ?? 'MONTHS');
     const name = String(data.get('name') ?? '').trim();
     const active = data.get('active') === 'on';
 
-    if (!name || !Number.isFinite(priceInr) || priceInr <= 0 || !Number.isInteger(durationValue) || durationValue <= 0) {
+    if (
+      !name ||
+      !Number.isFinite(paiseNum) ||
+      paiseNum <= 0 ||
+      !Number.isInteger(durationValue) ||
+      durationValue <= 0
+    ) {
       setError('Enter a valid plan name, positive duration, and price in INR.');
       setBusy(false);
       return;
     }
 
+    const revision = editingPlan?.revision ?? 0;
+    const idempKey = JSON.stringify([
+      editingPlan?.id ?? null,
+      revision,
+      name,
+      durationUnit,
+      durationValue,
+      paiseNum,
+      active
+    ]);
+    const reqId =
+      pendingPlanRef.current?.key === idempKey
+        ? pendingPlanRef.current.requestRef
+        : crypto.randomUUID();
+    pendingPlanRef.current = { key: idempKey, requestRef: reqId };
+
     try {
       await gymApi('operations', {
         op: 'plan',
-        request: crypto.randomUUID(),
+        request: reqId,
         plan: editingPlan?.id ?? null,
+        revision,
         name,
         durationUnit,
         durationValue,
-        pricePaise: String(Math.round(priceInr * 100)),
+        pricePaise: String(paiseNum),
         active
       });
+      pendingPlanRef.current = null;
       await onRefresh();
       setToast(editingPlan ? `Saved ${name} (new revision).` : `Created plan ${name}.`);
       closeDrawer();
@@ -144,6 +169,7 @@ export function PlansSection({
         op: 'plan',
         request: crypto.randomUUID(),
         plan: plan.id,
+        revision: plan.revision,
         name: plan.name,
         durationUnit: plan.durationUnit,
         durationValue: plan.durationValue,

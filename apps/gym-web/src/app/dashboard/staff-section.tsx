@@ -124,11 +124,13 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
     setBusy(true);
     setError('');
     try {
-      const res = await gymApi<{ id?: string; code?: string }>('staff', { username });
-      if (res.id && newKeys.length > 0) {
+      const res = await gymApi<{ staffId?: string; requestRef?: string; code?: string }>('staff', {
+        username
+      });
+      if (res.staffId && newKeys.length > 0) {
         try {
           await gymApi(
-            `staff/${res.id}/permissions`,
+            `staff/${res.staffId}/permissions`,
             {
               keys: newKeys,
               expectedVersion: '1',

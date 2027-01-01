@@ -241,8 +241,8 @@ export function MembersSection({
         request: crypto.randomUUID(),
         name: String(data.get('name') ?? '').trim(),
         whatsapp: String(data.get('whatsapp') ?? '').trim(),
-        dob: String(data.get('dob') ?? '').trim() || undefined,
-        phone: String(data.get('phone') ?? '').trim() || undefined
+        dob: String(data.get('dob') ?? '').trim() || null,
+        phone: String(data.get('phone') ?? '').trim() || null
       });
       await onRefresh();
       setToast('Member added to directory.');
@@ -268,8 +268,8 @@ export function MembersSection({
           member: editingMember.id,
           revision: editingMember.revision,
           name: String(data.get('name') ?? '').trim(),
-          dob: String(data.get('dob') ?? '').trim() || undefined,
-          phone: String(data.get('phone') ?? '').trim() || undefined
+          dob: String(data.get('dob') ?? '').trim() || null,
+          phone: String(data.get('phone') ?? '').trim() || null
         });
       } else {
         await gymApi('operations', {
