@@ -1,185 +1,313 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { gymApi, STAFF_PERMISSION_KEYS, type OperationsView, type StaffRecord } from './api';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Building2,
+  CheckCircle2,
+  Copy,
+  CreditCard,
+  LogOut,
+  Moon,
+  Palette,
+  ShieldCheck,
+  Sun
+} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import type { OperationsView } from './api';
+import { useDashboard } from './dashboard-context';
+
+type SettingsTab = 'profile' | 'plan' | 'appearance' | 'security';
 
 interface SettingsSectionProps {
   view: OperationsView;
-  onRefresh: () => Promise<void>;
+  onRefresh?: () => Promise<void>;
 }
 
-export function SettingsSection({ view, onRefresh }: SettingsSectionProps) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [createdNotice, setCreatedNotice] = useState('');
-  const staffList = view.staff ?? [];
+export function SettingsSection({ view }: SettingsSectionProps) {
+  const router = useRouter();
+  const { theme, toggleTheme, logout } = useDashboard();
+  const [tab, setTab] = useState<SettingsTab>('profile');
+  const [toast, setToast] = useState('');
 
-  async function handleAddStaff(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    setCreatedNotice('');
-    const form = e.currentTarget;
-    const username = String(new FormData(form).get('username') ?? '').trim();
-    try {
-      const res = await gymApi<{ code?: string }>('staff', { username });
-      setCreatedNotice(
-        res.code ? `Staff created. One-time setup code: ${res.code}` : 'Staff account ready.'
-      );
-      form.reset();
-      await onRefresh();
-    } catch {
-      setError('Could not add staff. Username must be unique.');
-    } finally {
-      setBusy(false);
-    }
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 3000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  if (view.role !== 'OWNER') {
+    return (
+      <div className="dash-card rounded-2xl p-8 text-center text-sm text-[var(--dash-text-muted)]">
+        Gym Settings are restricted to the Gym Owner.
+      </div>
+    );
   }
 
-  async function togglePermission(staff: StaffRecord, key: string) {
-    setBusy(true);
-    setError('');
-    const nextKeys = staff.keys.includes(key)
-      ? staff.keys.filter((k) => k !== key)
-      : [...staff.keys, key];
-    try {
-      await gymApi(
-        `staff/${staff.id}/permissions`,
-        {
-          keys: nextKeys,
-          expectedVersion: staff.permission_version,
-          reason: 'OWNER_DASHBOARD_UPDATE'
-        },
-        'PUT'
-      );
-      await onRefresh();
-    } catch {
-      setError('Failed to update staff permissions.');
-    } finally {
-      setBusy(false);
-    }
+  const activeMembers = (view.members ?? []).filter(
+    (m) => !m.archived && m.terms.some((t) => t.status === 'ACTIVE')
+  ).length;
+  const maxMembers = 250;
+  const usagePct = Math.min(100, Math.round((activeMembers / maxMembers) * 100));
+  const meterColor =
+    usagePct >= 90 ? 'bg-rose-500' : usagePct >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
+
+  function copyValue(val: string, label: string) {
+    void navigator.clipboard?.writeText(val).then(() => setToast(`${label} copied.`));
   }
 
-  async function deactivateStaff(staffId: string) {
-    setBusy(true);
-    setError('');
-    try {
-      await gymApi(`staff/${staffId}/deactivate`, {});
-      await onRefresh();
-    } catch {
-      setError('Failed to deactivate staff.');
-    } finally {
-      setBusy(false);
-    }
+  async function handleSignOut() {
+    await logout();
+    router.replace('/login');
   }
+
+  const tabs: { id: SettingsTab; label: string; icon: typeof Building2 }[] = [
+    { id: 'profile', label: 'Gym Profile', icon: Building2 },
+    { id: 'plan', label: 'Plan & Usage', icon: CreditCard },
+    { id: 'appearance', label: 'Appearance', icon: Palette },
+    { id: 'security', label: 'Account & Security', icon: ShieldCheck }
+  ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Staff &amp; Settings
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Manage staff permissions and review SaaS subscription status.
-        </p>
+    <div className="space-y-5">
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-4 py-2.5 text-xs font-semibold text-[var(--dash-accent)]"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{toast}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Segmented Navigation */}
+      <div className="dash-card flex flex-wrap items-center gap-1 rounded-2xl p-2">
+        {tabs.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`relative inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                active
+                  ? 'text-slate-950'
+                  : 'text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="settings-tab-pill"
+                  className="absolute inset-0 rounded-xl bg-emerald-500"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                />
+              )}
+              <Icon className="relative z-10 h-3.5 w-3.5" />
+              <span className="relative z-10">{item.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              SaaS Subscription &amp; Limits
+      {/* Tab Content */}
+      {tab === 'profile' && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="dash-card rounded-2xl p-6">
+            <h2 className="text-base font-semibold text-[var(--dash-text)]">
+              Gym Profile &amp; Identity
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Current billing state and unarchived member count.
+            <p className="mt-1 text-xs text-[var(--dash-text-muted)]">
+              Tenant-isolated workspace identity and operational date.
+            </p>
+            <dl className="mt-5 space-y-3 text-xs">
+              <div className="flex items-center justify-between rounded-xl border border-[var(--dash-border)] px-4 py-3">
+                <dt className="text-[var(--dash-text-muted)]">Workspace</dt>
+                <dd className="font-semibold text-[var(--dash-text)]">ExGYM ERP</dd>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-[var(--dash-border)] px-4 py-3">
+                <dt className="text-[var(--dash-text-muted)]">Workspace Date</dt>
+                <dd className="dash-tabular flex items-center gap-2 font-semibold text-[var(--dash-text)]">
+                  {view.today}
+                  <button
+                    type="button"
+                    onClick={() => copyValue(view.today, 'Workspace date')}
+                    aria-label="Copy workspace date"
+                    className="rounded p-1 text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-[var(--dash-border)] px-4 py-3">
+                <dt className="text-[var(--dash-text-muted)]">Owner Role</dt>
+                <dd className="font-semibold text-[var(--dash-accent)]">{view.role}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="dash-card rounded-2xl p-6">
+            <h2 className="text-base font-semibold text-[var(--dash-text)]">
+              Workspace Governance
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--dash-text-muted)]">
+              All member profiles, plans, and payment ledgers are isolated per gym via PostgreSQL
+              Row-Level Security, CSRF-bound session cookies, and immutable audit logs.
             </p>
           </div>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              view.state === 'ACTIVE'
-                ? 'bg-emerald-50 text-emerald-700'
-                : view.state === 'GRACE_PERIOD'
-                  ? 'bg-amber-50 text-amber-700'
-                  : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            {view.state}
-          </span>
         </div>
-        <p className="mt-3 text-sm text-slate-700">
-          Active / Unarchived Members:{' '}
-          <span className="font-semibold">
-            {(view.members ?? []).filter((m) => !m.archived).length}
-          </span>
-        </p>
-      </section>
+      )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-        <h2 className="text-base font-semibold text-slate-900">Staff Accounts &amp; Permissions</h2>
-        <form onSubmit={handleAddStaff} className="flex flex-wrap gap-2">
-          <input
-            name="username"
-            placeholder="staff-username"
-            required
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            + Add Staff
-          </button>
-        </form>
-        {createdNotice && <p className="text-xs font-medium text-emerald-700">{createdNotice}</p>}
-        {error && <p className="text-xs text-rose-600">{error}</p>}
+      {tab === 'plan' && (
+        <div className="dash-card rounded-2xl p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--dash-text)]">
+                Starter Plan · SaaS Capacity
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--dash-text-muted)]">
+                Live member capacity and subscription billing state.
+              </p>
+            </div>
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                view.state === 'ACTIVE'
+                  ? 'bg-emerald-500/15 text-[var(--dash-accent)]'
+                  : 'bg-amber-500/15 text-[var(--dash-amber)]'
+              }`}
+            >
+              {view.state}
+            </span>
+          </div>
 
-        <div className="divide-y divide-slate-200">
-          {staffList.length === 0 ? (
-            <p className="py-4 text-sm text-slate-500">No staff accounts created yet.</p>
-          ) : (
-            staffList.map((s) => (
-              <div key={s.id} className="py-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium text-slate-900">{s.username}</p>
-                    <p className="text-xs text-slate-500">Status: {s.status}</p>
-                  </div>
-                  {s.status === 'ACTIVE' && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => deactivateStaff(s.id)}
-                      className="rounded-lg border border-rose-200 px-3 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
-                    >
-                      Deactivate
-                    </button>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {STAFF_PERMISSION_KEYS.map((perm) => {
-                    const granted = s.keys.includes(perm);
-                    return (
-                      <button
-                        key={perm}
-                        type="button"
-                        disabled={busy || s.status !== 'ACTIVE'}
-                        onClick={() => togglePermission(s, perm)}
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
-                          granted
-                            ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                      >
-                        {perm}
-                      </button>
-                    );
-                  })}
-                </div>
+          <div className="mt-6 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/40 p-4">
+            <div className="flex items-baseline justify-between text-xs">
+              <span className="font-medium text-[var(--dash-text-muted)]">
+                Active Member Capacity
+              </span>
+              <span className="dash-tabular font-bold text-[var(--dash-text)]">
+                {activeMembers} / {maxMembers} ({usagePct}%)
+              </span>
+            </div>
+            <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-[var(--dash-border)]">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${usagePct}%` }}
+                transition={{ duration: 0.45, ease: 'easeOut' }}
+                className={`h-full rounded-full ${meterColor}`}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'appearance' && (
+        <div className="dash-card rounded-2xl p-6">
+          <h2 className="text-base font-semibold text-[var(--dash-text)]">
+            Appearance &amp; Theme
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--dash-text-muted)]">
+            Switch between Obsidian Dark and Porcelain Light modes.
+          </p>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (theme !== 'dark') toggleTheme();
+              }}
+              className={`rounded-2xl border p-4 text-left transition ${
+                theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/40'
+                  : 'border-[var(--dash-border)] hover:border-[var(--dash-border-hover)]'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--dash-text)]">
+                  <Moon className="h-4 w-4 text-emerald-400" />
+                  Obsidian Dark
+                </span>
+                {theme === 'dark' && (
+                  <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                    Active
+                  </span>
+                )}
               </div>
-            ))
-          )}
+              <div className="mt-3 h-14 rounded-xl border border-white/10 bg-[#060913] p-2.5">
+                <div className="h-2 w-16 rounded bg-emerald-500/60" />
+                <div className="mt-2 h-2 w-28 rounded bg-slate-700" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (theme !== 'light') toggleTheme();
+              }}
+              className={`rounded-2xl border p-4 text-left transition ${
+                theme === 'light'
+                  ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/40'
+                  : 'border-[var(--dash-border)] hover:border-[var(--dash-border-hover)]'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--dash-text)]">
+                  <Sun className="h-4 w-4 text-amber-500" />
+                  Porcelain Light
+                </span>
+                {theme === 'light' && (
+                  <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                    Active
+                  </span>
+                )}
+              </div>
+              <div className="mt-3 h-14 rounded-xl border border-slate-200 bg-[#f8fafc] p-2.5">
+                <div className="h-2 w-16 rounded bg-emerald-600/70" />
+                <div className="mt-2 h-2 w-28 rounded bg-slate-300" />
+              </div>
+            </button>
+          </div>
         </div>
-      </section>
+      )}
+
+      {tab === 'security' && (
+        <div className="dash-card rounded-2xl p-6">
+          <h2 className="text-base font-semibold text-[var(--dash-text)]">
+            Account &amp; Security
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--dash-text-muted)]">
+            Active session status and sign-out controls.
+          </p>
+
+          <dl className="mt-5 grid gap-3 sm:grid-cols-2 text-xs">
+            <div className="rounded-xl border border-[var(--dash-border)] px-4 py-3">
+              <dt className="text-[var(--dash-text-muted)]">Signed-in Role</dt>
+              <dd className="mt-1 font-semibold text-[var(--dash-accent)]">{view.role}</dd>
+            </div>
+            <div className="rounded-xl border border-[var(--dash-border)] px-4 py-3">
+              <dt className="text-[var(--dash-text-muted)]">Session Status</dt>
+              <dd className="mt-1 font-semibold text-[var(--dash-text)]">
+                Authenticated · Same-Origin CSRF
+              </dd>
+            </div>
+          </dl>
+
+          <div className="mt-5 border-t border-[var(--dash-border)] pt-4">
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="inline-flex items-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/12 px-4 py-2 text-xs font-semibold text-[var(--dash-rose)] transition hover:bg-rose-500/20"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
