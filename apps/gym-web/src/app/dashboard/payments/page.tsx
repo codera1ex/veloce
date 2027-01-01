@@ -3,17 +3,17 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { useDashboard } from '../dashboard-context';
-import { FinanceSection } from '../finance-section';
+import { PaymentsSection } from '../payments-section';
 
 function PaymentsContent() {
   const { view, report, loading, refresh } = useDashboard();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const [openPaymentModal, setOpenPaymentModal] = useState(false);
+  const [openCollectModal, setOpenCollectModal] = useState(false);
 
   useEffect(() => {
     if (searchParams.get('action') === 'collect') {
-      setOpenPaymentModal(true);
+      setOpenCollectModal(true);
     }
   }, [searchParams]);
 
@@ -26,22 +26,19 @@ function PaymentsContent() {
   }
 
   return (
-    <div className="rounded-2xl bg-white p-5 text-slate-900 shadow-sm">
-      <FinanceSection
-        view={view}
-        report={report}
-        openPaymentModal={openPaymentModal}
-        openExpenseModal={false}
-        onClosePaymentModal={() => {
-          setOpenPaymentModal(false);
-          if (searchParams.get('action') === 'collect') {
-            router.replace('/dashboard/payments');
-          }
-        }}
-        onCloseExpenseModal={() => undefined}
-        onRefresh={refresh}
-      />
-    </div>
+    <PaymentsSection
+      view={view}
+      report={report}
+      openCollectModal={openCollectModal}
+      onOpenCollectModal={() => setOpenCollectModal(true)}
+      onCloseCollectModal={() => {
+        setOpenCollectModal(false);
+        if (searchParams.get('action') === 'collect') {
+          router.replace('/dashboard/payments');
+        }
+      }}
+      onRefresh={refresh}
+    />
   );
 }
 
