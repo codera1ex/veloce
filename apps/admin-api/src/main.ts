@@ -163,14 +163,26 @@ async function main(): Promise<void> {
         });
       },
       reviewDeletion: (digest, deletionId, input) => {
-        const requestKey = typeof input.requestKey === 'string' ? input.requestKey : randomUUID();
+        const tenantId = typeof input.tenantId === 'string' ? input.tenantId : '';
+        const outcome =
+          input.outcome === 'APPROVED'
+            ? 'APPROVED'
+            : input.outcome === 'REJECTED'
+              ? 'REJECTED'
+              : null;
+        const evidenceRef = typeof input.evidenceRef === 'string' ? input.evidenceRef : '';
+        const reviewKey = typeof input.reviewKey === 'string' ? input.reviewKey : randomUUID();
+        if (!tenantId || !outcome || !evidenceRef) {
+          throw new Error('Invalid deletion review input');
+        }
         return new PlatformDeletionReview(createDeletionStore(pool, digest)).review({
-          deletionRequestId: deletionId,
-          requestKey,
-          fingerprint: hashInput({ deletionId, ...input }),
-          decision: input.decision === 'APPROVE' ? 'APPROVE' : 'HOLD',
-          holdReason: typeof input.holdReason === 'string' ? input.holdReason : undefined
-        } as never);
+          requestId: deletionId,
+          tenantId,
+          outcome,
+          evidenceRef,
+          reviewKey,
+          fingerprint: hashInput({ deletionId, tenantId, outcome, evidenceRef })
+        });
       }
     };
   }

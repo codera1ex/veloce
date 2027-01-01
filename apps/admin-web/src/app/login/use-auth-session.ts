@@ -2,6 +2,23 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 
 const request={credentials:'same-origin',redirect:'error',cache:'no-store'} as const;
+let pendingAdminRefresh:Promise<boolean>|null=null;
+
+export async function refreshAdminSession():Promise<boolean>{
+ if(pendingAdminRefresh)return pendingAdminRefresh;
+ pendingAdminRefresh=(async()=>{
+  const csrf=document.cookie.split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-admin-csrf='))?.slice('__Host-admin-csrf='.length);
+  if(!csrf)return false;
+  try{
+   const r=await fetch('/api/v1/auth/platform/refresh',{...request,method:'POST',headers:{'content-type':'application/json','x-exgym-request':'1','x-csrf-token':csrf},body:'{}'});
+   return r.ok;
+  }catch{
+   return false;
+  }
+ })().finally(()=>{pendingAdminRefresh=null;});
+ return pendingAdminRefresh;
+}
+
 export function useAuthSession(){
  const [signedIn,setSignedIn]=useState(false), [checking,setChecking]=useState(true);
  const [unavailable,setUnavailable]=useState(false);
@@ -15,7 +32,10 @@ export function useAuthSession(){
   if(location.protocol!=='https:'||document.visibilityState!=='visible'){setChecking(false);return;}
   setChecking(true);
   try {
-   const r=await fetch('/api/v1/auth/platform/session',{...request,signal:controller.signal});
+   let r=await fetch('/api/v1/auth/platform/session',{...request,signal:controller.signal});
+   if(r.status===401&&await refreshAdminSession()&&!controller.signal.aborted){
+    r=await fetch('/api/v1/auth/platform/session',{...request,signal:controller.signal});
+   }
    if(!r.ok){
     if(serial===generation.current&&r.status!==401&&r.status!==403)setUnavailable(true);
     return;

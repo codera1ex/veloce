@@ -37,9 +37,10 @@ export default function AdminLoginPage() {
     const rawNext = new URLSearchParams(window.location.search).get('next');
     if (
       rawNext &&
-      rawNext.startsWith('/') &&
-      !rawNext.startsWith('//') &&
-      !rawNext.startsWith('/\\')
+      !rawNext.includes('\\') &&
+      (rawNext === '/dashboard' ||
+        rawNext.startsWith('/dashboard/') ||
+        rawNext.startsWith('/dashboard?'))
     ) {
       setNextPath(rawNext);
     }

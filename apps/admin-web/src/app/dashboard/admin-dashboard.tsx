@@ -23,11 +23,12 @@ import {
   X
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import ui from '../login/portal-login.module.css';
 import { useAuthSession } from '../login/use-auth-session';
 import {
   formatInr,
+  parseInrToPaise,
   platformApi,
   type AuditItem,
   type GymDetail,
@@ -83,6 +84,10 @@ export function AdminDashboard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const pendingPeriodRef = useRef<{ key: string; ref: string } | null>(null);
+  const pendingOfflinePayRef = useRef<{ key: string; ref: string } | null>(null);
+  const pendingLifecycleRef = useRef<{ key: string; ref: string } | null>(null);
+  const pendingReviewRef = useRef<{ key: string; ref: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -130,6 +135,12 @@ export function AdminDashboard() {
   useEffect(() => {
     if (signedIn) {
       void refresh();
+    } else {
+      setGyms([]);
+      setAuditLogs([]);
+      setPlanVersions([]);
+      setSelectedGym(null);
+      setConfirmLifecycle(null);
     }
   }, [signedIn, refresh]);
 
@@ -166,19 +177,39 @@ export function AdminDashboard() {
   async function handleAppendPeriod(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!selectedGym) return;
+    const data = new FormData(e.currentTarget);
+    const subscriptionId = selectedGym.subscriptionId ?? '';
+    const planVersionId = String(data.get('planVersionId') ?? selectedGym.version ?? '');
+    const targetCycle = String(data.get('targetCycle') ?? '2027-01');
+    const source = String(data.get('source') ?? 'MANUAL_PILOT');
+    const paymentId = String(data.get('paymentId') ?? '').trim() || null;
+    const idempKey = JSON.stringify([
+      selectedGym.id,
+      subscriptionId,
+      planVersionId,
+      targetCycle,
+      source,
+      paymentId
+    ]);
+    const effectKey =
+      pendingPeriodRef.current?.key === idempKey
+        ? pendingPeriodRef.current.ref
+        : crypto.randomUUID();
+    pendingPeriodRef.current = { key: idempKey, ref: effectKey };
+
     setBusy(true);
     setError('');
     setNotice('');
-    const data = new FormData(e.currentTarget);
     try {
       await platformApi(`gyms/${selectedGym.id}/periods`, {
-        effectKey: crypto.randomUUID(),
-        subscriptionId: selectedGym.subscriptionId ?? '',
-        planVersionId: String(data.get('planVersionId') ?? selectedGym.version ?? ''),
-        targetCycle: String(data.get('targetCycle') ?? '2027-01'),
-        source: String(data.get('source') ?? 'MANUAL_PILOT'),
-        paymentId: String(data.get('paymentId') ?? '').trim() || null
+        effectKey,
+        subscriptionId,
+        planVersionId,
+        targetCycle,
+        source,
+        paymentId
       });
+      pendingPeriodRef.current = null;
       setNotice('Subscription period appended.');
       await Promise.all([openGymDetail(selectedGym.id), refresh()]);
     } catch {
@@ -191,20 +222,44 @@ export function AdminDashboard() {
   async function handleOfflinePayment(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!selectedGym) return;
+    const data = new FormData(e.currentTarget);
+    const paiseNum = parseInrToPaise(String(data.get('amountInr') ?? ''));
+    if (!Number.isFinite(paiseNum) || paiseNum <= 0) {
+      setError('Enter a valid positive INR amount.');
+      return;
+    }
+    const paise = String(paiseNum);
+    const subscriptionId = selectedGym.subscriptionId ?? '';
+    const planVersionId = String(data.get('planVersionId') ?? selectedGym.version ?? '');
+    const targetCycle = String(data.get('targetCycle') ?? '2027-01');
+    const receiptRef = String(data.get('receiptRef') ?? '').trim();
+    const idempKey = JSON.stringify([
+      selectedGym.id,
+      subscriptionId,
+      planVersionId,
+      targetCycle,
+      receiptRef,
+      paise
+    ]);
+    const requestKey =
+      pendingOfflinePayRef.current?.key === idempKey
+        ? pendingOfflinePayRef.current.ref
+        : crypto.randomUUID();
+    pendingOfflinePayRef.current = { key: idempKey, ref: requestKey };
+
     setBusy(true);
     setError('');
     setNotice('');
-    const data = new FormData(e.currentTarget);
-    const paise = String(Math.round(Number(data.get('amountInr') ?? 0) * 100));
     try {
       await platformApi(`gyms/${selectedGym.id}/payments/offline`, {
-        requestKey: crypto.randomUUID(),
-        subscriptionId: selectedGym.subscriptionId ?? '',
-        planVersionId: String(data.get('planVersionId') ?? selectedGym.version ?? ''),
-        targetCycle: String(data.get('targetCycle') ?? '2027-01'),
-        receiptRef: String(data.get('receiptRef') ?? '').trim(),
+        requestKey,
+        subscriptionId,
+        planVersionId,
+        targetCycle,
+        receiptRef,
         amountPaise: paise
       });
+      pendingOfflinePayRef.current = null;
       setNotice('Offline payment recorded.');
       await refresh();
     } catch {
@@ -218,14 +273,22 @@ export function AdminDashboard() {
     gymId: string,
     operation: 'LOCK' | 'UNLOCK' | 'SUSPEND' | 'UNSUSPEND' | 'ARCHIVE'
   ) {
+    const idempKey = JSON.stringify([gymId, operation]);
+    const requestKey =
+      pendingLifecycleRef.current?.key === idempKey
+        ? pendingLifecycleRef.current.ref
+        : crypto.randomUUID();
+    pendingLifecycleRef.current = { key: idempKey, ref: requestKey };
+
     setBusy(true);
     setError('');
     setNotice('');
     try {
       await platformApi(`gyms/${gymId}/lifecycle`, {
-        requestKey: crypto.randomUUID(),
+        requestKey,
         operation
       });
+      pendingLifecycleRef.current = null;
       setNotice(`Lifecycle transition ${operation} applied.`);
       setConfirmLifecycle(null);
       if (selectedGym?.id === gymId) {
@@ -242,16 +305,21 @@ export function AdminDashboard() {
 
   async function handleCreatePlanVersion(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const paiseNum = parseInrToPaise(String(data.get('priceInr') ?? ''));
+    if (!Number.isFinite(paiseNum) || paiseNum <= 0) {
+      setError('Enter a valid positive INR plan price.');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
-    const data = new FormData(e.currentTarget);
     try {
       await platformApi('plans', {
         tier: String(data.get('tier') ?? 'Starter'),
         billingOption: String(data.get('billingOption') ?? 'MONTHLY'),
         version: Number(data.get('version') ?? 1),
-        pricePaise: String(Math.round(Number(data.get('priceInr') ?? 499) * 100)),
+        pricePaise: String(paiseNum),
         branchLimit: Number(data.get('branchLimit') ?? 1),
         memberLimit: Number(data.get('memberLimit') ?? 250),
         staffLimit: Number(data.get('staffLimit') ?? 3)
@@ -283,16 +351,33 @@ export function AdminDashboard() {
 
   async function handleReviewDeletion(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const id = String(data.get('deletionId') ?? '').trim();
+    const tenantId = String(data.get('tenantId') ?? '').trim();
+    const outcome = data.get('outcome') === 'APPROVED' ? 'APPROVED' : 'REJECTED';
+    const evidenceRef = String(data.get('evidenceRef') ?? '').trim();
+    if (!id || !tenantId || !evidenceRef) {
+      setError('Deletion Request ID, Tenant ID, and Evidence Reference are required.');
+      return;
+    }
+    const idempKey = JSON.stringify([id, tenantId, outcome, evidenceRef]);
+    const reviewKey =
+      pendingReviewRef.current?.key === idempKey
+        ? pendingReviewRef.current.ref
+        : crypto.randomUUID();
+    pendingReviewRef.current = { key: idempKey, ref: reviewKey };
+
     setBusy(true);
     setError('');
     setNotice('');
-    const data = new FormData(e.currentTarget);
-    const id = String(data.get('deletionId') ?? '').trim();
     try {
       await platformApi(`deletions/${id}/review`, {
-        decision: String(data.get('decision') ?? 'HOLD'),
-        holdReason: String(data.get('holdReason') ?? '').trim() || undefined
+        tenantId,
+        outcome,
+        evidenceRef,
+        reviewKey
       });
+      pendingReviewRef.current = null;
       setNotice('Deletion review decision recorded.');
     } catch {
       setError('Could not submit deletion review decision.');
@@ -414,8 +499,11 @@ export function AdminDashboard() {
   ];
 
   async function handleSignOut() {
-    await logout();
-    router.replace('/login');
+    if (await logout()) {
+      router.replace('/login');
+    } else {
+      setError('Sign out could not be completed. Please retry.');
+    }
   }
 
   return (
@@ -1097,19 +1185,28 @@ export function AdminDashboard() {
                     />
                   </label>
                   <label className="block font-medium text-[var(--dash-text-muted)]">
-                    Decision
+                    Tenant ID
+                    <input
+                      name="tenantId"
+                      required
+                      className="mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
+                    />
+                  </label>
+                  <label className="block font-medium text-[var(--dash-text-muted)]">
+                    Outcome
                     <select
-                      name="decision"
+                      name="outcome"
                       className="mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-solid)] px-3 py-2 text-sm text-[var(--dash-text)]"
                     >
-                      <option value="HOLD">HOLD</option>
-                      <option value="APPROVE">APPROVE</option>
+                      <option value="REJECTED">REJECTED (Hold)</option>
+                      <option value="APPROVED">APPROVED</option>
                     </select>
                   </label>
                   <label className="block font-medium text-[var(--dash-text-muted)]">
-                    Hold Reason (if HOLD)
+                    Evidence Reference / Hold Reason
                     <input
-                      name="holdReason"
+                      name="evidenceRef"
+                      required
                       className="mt-1 w-full rounded-xl border border-[var(--dash-border)] bg-[var(--dash-bg)]/60 px-3 py-2 text-sm text-[var(--dash-text)]"
                     />
                   </label>

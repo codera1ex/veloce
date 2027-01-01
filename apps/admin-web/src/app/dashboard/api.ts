@@ -1,6 +1,7 @@
 'use client';
 
 import { formatInrFromPaise, parsePaiseString } from '@gym-erp/validation';
+import { refreshAdminSession } from '../login/use-auth-session';
 
 export type GymListItem = {
   id: string;
@@ -42,6 +43,17 @@ export type PlanDraftVersion = {
   staffLimit: number | null;
 };
 
+export function parseInrToPaise(raw: string): number {
+  const trimmed = raw.trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) return NaN;
+  const [rupeesPart = '0', paisePart = ''] = trimmed.split('.');
+  const rupees = Number(rupeesPart);
+  const paise = Number(paisePart.padEnd(2, '0'));
+  if (!Number.isSafeInteger(rupees) || !Number.isSafeInteger(paise)) return NaN;
+  const total = rupees * 100 + paise;
+  return Number.isSafeInteger(total) ? total : NaN;
+}
+
 export function formatInr(paise: string | null | undefined): string {
   if (!paise) return '₹0.00';
   try {
@@ -66,20 +78,25 @@ export async function platformApi<T = Record<string, unknown>>(
   body?: Record<string, unknown>,
   method = body ? 'POST' : 'GET'
 ): Promise<T> {
-  const response = await fetch('/api/v1/platform/' + path, {
-    method,
-    cache: 'no-store',
-    credentials: 'same-origin',
-    redirect: 'error',
-    headers: body
-      ? {
-          'content-type': 'application/json',
-          'x-exgym-request': '1',
-          'x-csrf-token': getAdminCsrfToken()
-        }
-      : {},
-    body: body ? JSON.stringify(body) : undefined
-  });
+  const send = () =>
+    fetch('/api/v1/platform/' + path, {
+      method,
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
+      headers: body
+        ? {
+            'content-type': 'application/json',
+            'x-exgym-request': '1',
+            'x-csrf-token': getAdminCsrfToken()
+          }
+        : {},
+      body: body ? JSON.stringify(body) : undefined
+    });
+  let response = await send();
+  if (response.status === 401 && (await refreshAdminSession())) {
+    response = await send();
+  }
   if (!response.ok) {
     throw new Error(String(response.status));
   }
