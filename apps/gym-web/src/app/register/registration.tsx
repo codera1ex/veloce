@@ -16,7 +16,7 @@ export function PrivateEntry({ link = false }: { link?: boolean }) {
   }, []);
   if (link)
     return available ? (
-      <a className="mt-5 block text-blue-800 underline" href="/register">
+      <a className={`mt-4 ${ui.navLink}`} href="/register">
         First time here? Register your gym
       </a>
     ) : null;
@@ -48,9 +48,11 @@ export function PrivateEntry({ link = false }: { link?: boolean }) {
         ) : (
           <LiveRegistration />
         )}
-        <a href="/login" className="mt-6 block text-blue-800 underline">
-          Already have an account? Sign in
-        </a>
+        <nav aria-label="Account links" className={ui.linkRow}>
+          <a href="/login" className={ui.navLinkMuted}>
+            Already have an account? Sign in
+          </a>
+        </nav>
       </div>
     </main>
   );
@@ -207,7 +209,8 @@ function Registration() {
       </form>
       <p role="status">{message}</p>
       <button
-        className="mt-3 underline"
+        type="button"
+        className={`mt-3 ${ui.inlineAction}`}
         disabled={busy}
         onClick={() => {
           change(!activate);
