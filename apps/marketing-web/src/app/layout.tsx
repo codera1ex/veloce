@@ -2,9 +2,15 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'ExGYM — Multi-Tenant Gym Management SaaS',
+  title: 'FitMantra — Multi-Tenant Gym Management SaaS',
   description:
-    'Manage gym memberships, partial payments, dues, and staff permissions from one dedicated portal.'
+    'Manage gym memberships, partial payments, dues, and staff permissions from one dedicated FitMantra portal.',
+  openGraph: {
+    title: 'FitMantra — Multi-Tenant Gym Management SaaS',
+    description:
+      'Manage gym memberships, partial payments, dues, and staff permissions from one dedicated FitMantra portal.',
+    type: 'website'
+  }
 };
 
 export default function RootLayout({

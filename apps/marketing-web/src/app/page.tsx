@@ -12,15 +12,23 @@ export default function MarketingHomePage() {
     <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
       <header className="flex flex-col gap-4 border-b border-slate-300 pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-widest text-teal-800">ExGYM</p>
+          <p className="text-sm font-semibold uppercase tracking-widest text-teal-800">FitMantra</p>
           <p className="mt-1 text-sm text-slate-700">Multi-tenant Gym Management SaaS</p>
         </div>
-        <a
-          href={origins.gymWebOrigin}
-          className={`inline-flex min-h-11 w-fit items-center rounded-lg border border-slate-400 bg-white px-4 py-2 font-semibold text-slate-950 ${focus}`}
-        >
-          Gym Portal Shell
-        </a>
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href="/contact"
+            className={`inline-flex min-h-11 items-center rounded-lg px-3 py-2 font-semibold text-slate-700 hover:text-slate-950 ${focus}`}
+          >
+            Contact
+          </a>
+          <a
+            href={origins.gymWebOrigin}
+            className={`inline-flex min-h-11 w-fit items-center rounded-lg border border-slate-400 bg-white px-4 py-2 font-semibold text-slate-950 ${focus}`}
+          >
+            Gym Portal Shell
+          </a>
+        </div>
       </header>
 
       <section
@@ -97,7 +105,7 @@ export default function MarketingHomePage() {
       <footer className="border-t border-slate-300 pt-8 pb-4 text-sm text-slate-700">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-bold text-slate-950">ExGYM</p>
+            <p className="font-bold text-slate-950">FitMantra</p>
             <p className="mt-1 text-slate-600">Multi-tenant Gym Management SaaS</p>
           </div>
           <nav
@@ -109,6 +117,9 @@ export default function MarketingHomePage() {
             </a>
             <a href="#pricing" className={`hover:text-slate-950 ${focus}`}>
               Pricing
+            </a>
+            <a href="/contact" className={`hover:text-slate-950 ${focus}`}>
+              Contact
             </a>
             <a href={loginHref} className={`hover:text-slate-950 ${focus}`}>
               Login
