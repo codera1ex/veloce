@@ -18,6 +18,13 @@
 !packages/*/tsconfig.json
 !packages/*/src/**
 !packages/database/drizzle/**
+!packages/database/phase2/**
+!packages/database/phase3/**
+!packages/database/phase4/**
+!packages/database/phase5/**
+!packages/database/phase6/**
+!infrastructure/
+!infrastructure/password-policy/**
 **/node_modules
 **/.next
 **/dist

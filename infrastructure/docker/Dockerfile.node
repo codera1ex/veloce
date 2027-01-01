@@ -33,7 +33,7 @@ RUN pnpm --filter @gym-erp/${TARGET_APP}... install --prod --frozen-lockfile --s
 COPY --from=build /compiled/ ./
 COPY scripts/verify-runtime-dependencies.mjs /tmp/verify-runtime-dependencies.mjs
 RUN test -f apps/${TARGET_APP}/dist/main.js \
-    && if [ "$TARGET_APP" != migration-tool ]; then rm -rf packages/database/drizzle packages/database/phase2 packages/database/phase3 packages/database/phase4; fi \
+    && if [ "$TARGET_APP" != migration-tool ]; then rm -rf packages/database/drizzle packages/database/phase2 packages/database/phase3 packages/database/phase4 packages/database/phase5 packages/database/phase6; fi \
     && node /tmp/verify-runtime-dependencies.mjs /app
 
 FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
