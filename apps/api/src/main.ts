@@ -150,7 +150,7 @@ async function main(): Promise<void> {
         const recipient = pendingDeliveries.get(intentRef);
         if (!recipient) throw new Error('Activation recipient missing');
         if (mailbox) {
-          await mailbox.deliverReset(recipient, token, intentRef);
+          await mailbox.deliverActivation(recipient, token, intentRef);
           return;
         }
         if (process.env.NODE_ENV !== 'production') {
@@ -170,11 +170,33 @@ async function main(): Promise<void> {
     onboarding = {
       origin: origins.gymWebOrigin,
       identity: identityService,
-      register: async (input) => {
+      trustedProxies: settings.trustedProxies,
+      register: async (input, ip) => {
         const displayName = typeof input.displayName === 'string' ? input.displayName.trim() : '';
         const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
-        if (!displayName || !email || !email.includes('@')) throw new Error('Invalid registration input');
-        const requestRef = typeof input.requestRef === 'string' ? input.requestRef : randomUUID();
+        // eslint-disable-next-line no-control-regex
+        const hasControl = (s: string) => /[\u0000-\u001F\u007F]/.test(s);
+        if (
+          !displayName ||
+          Array.from(displayName).length > 120 ||
+          hasControl(displayName) ||
+          !email ||
+          email.length > 254 ||
+          hasControl(email) ||
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+        ) {
+          throw new Error('Invalid registration input');
+        }
+        const rawRequestRef = input.requestRef;
+        if (
+          rawRequestRef !== undefined &&
+          (typeof rawRequestRef !== 'string' ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawRequestRef))
+        ) {
+          throw new Error('Invalid registration input');
+        }
+        await identityService.recoveryBudget('WORKFORCE', ip, `signup:${email}`);
+        const requestRef = typeof rawRequestRef === 'string' ? rawRequestRef : randomUUID();
         const intentRef = requestRef;
         const fingerprint = createHash('sha256')
           .update(JSON.stringify({ displayName, email }))
@@ -193,10 +215,14 @@ async function main(): Promise<void> {
           pendingDeliveries.delete(intentRef);
         }
       },
-      activate: async (input) => {
+      activate: async (input, ip) => {
         const proof = typeof input.proof === 'string' ? input.proof : '';
         const password = typeof input.password === 'string' ? input.password : '';
-        if (!proof || !password) throw new Error('Invalid activation input');
+        // eslint-disable-next-line no-control-regex
+        if (!proof || proof.length > 512 || /[\u0000-\u001F\u007F]/.test(proof) || !password) {
+          throw new Error('Invalid activation input');
+        }
+        await identityService.recoveryBudget('WORKFORCE', ip, `activate:${proof.slice(0, 16)}`);
         const ok = await postgresOnboarding.complete(proof, password);
         if (!ok) throw new Error('Invalid activation proof');
       },

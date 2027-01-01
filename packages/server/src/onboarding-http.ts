@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import { IdentityRejected, type IdentityService } from './identity-auth.js';
 
@@ -23,6 +24,7 @@ function parseCookies(req: Request): Map<string, string> {
 export interface OnboardingHttpOptions {
   origin: string;
   identity: IdentityService;
+  trustedProxies?: ReadonlySet<string> | readonly string[];
   register(input: Json, ip: string): Promise<{ requestRef: string }>;
   activate(input: Json, ip: string): Promise<void>;
   listPlans(): Promise<unknown>;
@@ -59,8 +61,18 @@ export function createOnboardingRouter(opts: OnboardingHttpOptions): Router {
       });
     };
 
-  const clientIp = (req: Request) =>
-    (req.socket.remoteAddress ?? 'unknown').replace(/^::ffff:/, '');
+  const trusted =
+    opts.trustedProxies instanceof Set
+      ? opts.trustedProxies
+      : new Set(opts.trustedProxies ?? []);
+
+  const clientIp = (req: Request) => {
+    const peer = (req.socket.remoteAddress ?? 'unknown').replace(/^::ffff:/, '');
+    if (!trusted.has(peer)) return peer;
+    const forwarded = header(req, 'x-forwarded-for');
+    if (!isIP(forwarded)) throw new IdentityRejected(403, 'REQUEST_DENIED');
+    return forwarded;
+  };
 
   const verifyWebOrigin = (req: Request) => {
     if (header(req, 'origin') !== opts.origin || header(req, 'x-exgym-request') !== '1') {

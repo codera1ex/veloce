@@ -86,7 +86,10 @@ export function readAssistanceAdapter(env:Record<string,string|undefined>,gymOri
  return x?createAssistanceAdapter(x.pem,x.issuer,gymOrigin,lookup):undefined;
 }
 
-export interface OwnerMailboxDelivery {deliverReset(recipient:string,opaqueToken:string,receipt:string):Promise<void>}
+export interface OwnerMailboxDelivery {
+  deliverReset(recipient:string,opaqueToken:string,receipt:string):Promise<void>;
+  deliverActivation(recipient:string,opaqueToken:string,receipt:string):Promise<void>;
+}
 type Transport=(input:string,init:RequestInit)=>Promise<Response>;
 export function createMailboxDelivery(endpoint:string,bearer:string,gymOrigin:string,transport:Transport=fetch):OwnerMailboxDelivery{
  const gateway=new URL(endpoint), pinnedOrigin=origin(gymOrigin);
@@ -100,6 +103,18 @@ export function createMailboxDelivery(endpoint:string,bearer:string,gymOrigin:st
   try{
    const response=await transport(gateway.href,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+bearer,'idempotency-key':receipt},
     body:JSON.stringify({recipient,template:'EXGYM_OWNER_RESET_V1',resetUrl:link.href,requestRef:receipt}),redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(10_000)});
+   // Deliberately never parse or log the provider response (it may echo sensitive payload).
+   await response.body?.cancel().catch(()=>undefined);
+   if(!response.ok)throw Error('Mailbox dispatch unavailable');
+  }catch{throw Error('Mailbox dispatch unavailable');}
+ },
+ async deliverActivation(recipient,opaqueToken,receipt){
+  if(!/^[^\s@]+@[^\s@]+$/.test(recipient)||Array.from(recipient).some(c=>c.charCodeAt(0)<32||c.charCodeAt(0)===127)||recipient.length>320||
+      !/^[A-Za-z0-9_-]{43}$/.test(opaqueToken)||!id.test(receipt))throw Error('Invalid mailbox dispatch payload');
+  const link=new URL('/register',pinnedOrigin);link.searchParams.set('activate',opaqueToken);
+  try{
+   const response=await transport(gateway.href,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+bearer,'idempotency-key':receipt},
+    body:JSON.stringify({recipient,template:'EXGYM_OWNER_ACTIVATION_V1',activationUrl:link.href,requestRef:receipt}),redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(10_000)});
    // Deliberately never parse or log the provider response (it may echo sensitive payload).
    await response.body?.cancel().catch(()=>undefined);
    if(!response.ok)throw Error('Mailbox dispatch unavailable');

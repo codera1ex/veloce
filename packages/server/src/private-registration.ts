@@ -68,8 +68,8 @@ export function privateRegistration(target: Target, ports: Ports): PrivateWebsit
         typeof owner !== 'string' ||
         typeof address !== 'string' ||
         [gym, owner, address].some((x) => !x.trim() || x.trim() !== x || /\p{Cc}/u.test(x)) ||
-        gym.length > 120 ||
-        owner.length > 120 ||
+        Array.from(gym).length > 120 ||
+        Array.from(owner).length > 120 ||
         typeof email !== 'string' ||
         !/^[-a-z0-9.]+@example\.invalid$/.test(email) ||
         typeof code !== 'string' ||
