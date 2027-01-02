@@ -2,6 +2,7 @@ import type { FoundationJobLeaseSnapshot } from '@gym-erp/contracts';
 import { createStructuredLogger } from './logger.js';
 
 export { createStructuredLogger };
+export * from './notification-dispatcher.js';
 
 export interface WorkerJobLeasePort {
   claimNextJob(workerId: string, leaseTtlMs: number): Promise<FoundationJobLeaseSnapshot | null>;
