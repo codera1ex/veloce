@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -31,6 +32,158 @@ async function withServer(
   }
 }
 
+const tenant = '11111111-1111-4111-8111-111111111111';
+const member = '22222222-2222-4222-8222-222222222222';
+
+function summaryFixture(terms: string[][], failure?: { query: string; error: Error }) {
+  const commands: string[] = [];
+  const released: boolean[] = [];
+  const client = {
+    async query(sql: string, values: string[] = []) {
+      commands.push(sql);
+      if (failure && sql.includes(failure.query)) throw failure.error;
+      if (sql.includes("current_user='app_runtime'")) return { rows: [{ clean: true }] };
+      if (sql.includes('FROM public.members')) {
+        return { rows: [{ id: member, full_name: 'Test Member', dob: null }] };
+      }
+      if (sql.includes('FROM gym_private.terms')) {
+        // Execute the reader's CASE, join, ordering and LIMIT against real rows.
+        // Adapt only PostgreSQL casts, parameters and date arithmetic for SQLite.
+        const db = new DatabaseSync(':memory:');
+        try {
+          db.exec(`ATTACH DATABASE ':memory:' AS gym_private;
+            CREATE TABLE gym_private.terms(tenant_id, member, plan, revision, starts, ends);
+            CREATE TABLE gym_private.plans(tenant_id, plan, revision, title);`);
+          for (const [title, starts, ends] of terms) {
+            db.prepare('INSERT INTO gym_private.plans VALUES (?, ?, 1, ?)').run(
+              tenant,
+              title!,
+              title!
+            );
+            db.prepare('INSERT INTO gym_private.terms VALUES (?, ?, ?, 1, ?, ?)').run(
+              tenant,
+              member,
+              title!,
+              starts!,
+              ends!
+            );
+          }
+          const statement = sql
+            .replaceAll('::uuid', '')
+            .replaceAll('::text', '')
+            .replaceAll('::int', '')
+            .replace('t.ends - CURRENT_DATE', 'julianday(t.ends) - julianday(CURRENT_DATE)')
+            .replaceAll('CURRENT_DATE', "'2027-01-15'")
+            .replace('GREATEST(', 'MAX(')
+            .replace('$1', '?1')
+            .replace('$2', '?2');
+          return { rows: db.prepare(statement).all({ '?1': values[0]!, '?2': values[1]! }) };
+        } finally {
+          db.close();
+        }
+      }
+      if (sql.includes('FROM gym_private.charges')) {
+        return { rows: [{ total_charged: '0', total_paid: '0' }] };
+      }
+      return { rows: [] };
+    },
+    release(discard: boolean) {
+      released.push(discard);
+    }
+  };
+  const read = createMemberSummaryReader({ connect: async () => client } as never, {
+    lookupCurrent: async () => ({
+      audience: 'member-android',
+      role: 'MEMBER',
+      credential: 'permanent',
+      tenantId: tenant,
+      actorId: member,
+      memberId: member,
+      subscription: 'ACTIVE',
+      administrativeState: 'NORMAL',
+      accountState: 'ACTIVE',
+      sessionState: 'CURRENT'
+    })
+  });
+  return { read, commands, released };
+}
+
+describe('Member summary projection', () => {
+  const current = ['Current', '2027-01-01', '2027-02-01'];
+  const renewal = ['Renewal', '2027-02-01', '2027-03-01'];
+
+  it.each([
+    ['FROM gym_private.terms', '42501'],
+    ['FROM gym_private.charges', '42P01'],
+    ['ORDER BY p.recorded_at', '42501']
+  ])('rolls back and propagates projection errors at %s', async (query, code) => {
+    const error = Object.assign(new Error('projection unavailable'), { code });
+    const { read, commands, released } = summaryFixture([current], { query, error });
+    await expect(read('member-session')).rejects.toBe(error);
+    expect(commands.at(-1)).toBe('ROLLBACK');
+    expect(commands).not.toContain('COMMIT');
+    expect(released).toEqual([true]);
+  });
+
+  it('returns 503 without a balance when the projection is unavailable', async () => {
+    const { read } = summaryFixture([], {
+      query: 'FROM gym_private.terms',
+      error: Object.assign(new Error('denied'), { code: '42501' })
+    });
+    const router = createIdentityRouter('gym', {
+      origin: 'https://gym.example',
+      service: { memberSummary: read } as unknown as IdentityService
+    });
+    await withServer(router, async (base) => {
+      const res = await fetch(base + '/api/v1/member/me/summary', {
+        headers: { Authorization: 'Bearer ' + 'A'.repeat(43) }
+      });
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ code: 'AUTH_UNAVAILABLE' });
+    });
+  });
+
+  it('selects the current membership on Jan 15 ahead of the Feb 1 renewal', async () => {
+    const { read } = summaryFixture([renewal, current]);
+    expect((await read('member-session'))?.membership).toMatchObject({
+      planName: 'Current',
+      status: 'ACTIVE',
+      daysRemaining: 17
+    });
+  });
+
+  it('reports a future-only membership as scheduled', async () => {
+    const { read } = summaryFixture([renewal]);
+    expect((await read('member-session'))?.membership).toMatchObject({
+      planName: 'Renewal',
+      status: 'SCHEDULED'
+    });
+  });
+
+  it('includes the end date and prefers the newer term on a shared boundary', async () => {
+    const ending = ['Ending', '2026-12-15', '2027-01-15'];
+    expect((await summaryFixture([ending]).read('member-session'))?.membership).toMatchObject({
+      status: 'ACTIVE',
+      daysRemaining: 0
+    });
+    expect(
+      (await summaryFixture([ending, ['New', '2027-01-15', '2027-02-15']]).read('member-session'))
+        ?.membership
+    ).toMatchObject({ planName: 'New', status: 'ACTIVE' });
+  });
+
+  it('returns empty projections for a successful read with no terms or financial records', async () => {
+    const { read, commands, released } = summaryFixture([]);
+    expect(await read('member-session')).toMatchObject({
+      membership: null,
+      dues: { pendingAmountPaise: '0', totalPaidPaise: '0' },
+      recentPayments: []
+    });
+    expect(commands.at(-1)).toBe('COMMIT');
+    expect(released).toEqual([false]);
+  });
+});
+
 describe('Milestone 4: Member Summary Read-Projection & Android Member App MVP', () => {
   it('enforces tenant_id and member_id scoping in createMemberSummaryReader', async () => {
     const tenantA = '11111111-1111-4111-8111-111111111111';
@@ -56,6 +209,7 @@ describe('Milestone 4: Member Summary Read-Projection & Android Member App MVP',
                   plan_name: 'Strength 30',
                   starts: '2027-01-01',
                   ends: '2027-01-31',
+                  status: 'ACTIVE',
                   days_remaining: 29
                 }
               ]

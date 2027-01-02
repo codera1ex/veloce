@@ -66,6 +66,11 @@ async function withWriter(fn){
 }
 if(upgrade && !(dockerMode && platformFixture))throw Error('Existing-volume drill requires --docker --phase4-platform');
 const onboardingFixture=platformFixture||process.argv.includes('--phase3-onboarding');
+const phase3Folder = path.join(root,'packages/database/phase3');
+const phase3Count = onboardingFixture
+  ? JSON.parse(readFileSync(path.join(phase3Folder,'meta','_journal.json'),'utf8')).entries.length
+  : 0;
+const phase3CountSql = 'SELECT count(*) FROM phase3_migrations.__drizzle_migrations';
 const restored = 'ph1_recovery_restored';
 const boot = randomBytes(24).toString('hex');
 const roles = ['APP_MIGRATOR','APP_ADMIN','APP_RUNTIME','APP_WORKER','APP_BACKUP','APP_RESTORE','APP_PLATFORM_ADMIN','APP_ONBOARDING_SVC','APP_PLATFORM_SVC'];
@@ -343,12 +348,12 @@ try {
     let fixturePool=syntheticPool();
     try{
       await verifyOnboardingWorkflow(fixturePool,guard);
-      const application=path.join(root,'packages/database/phase3');
-      if(successor)privateStep('phase3');else await runPhase3Migrations(pool,application);
+      if(successor)privateStep('phase3');else await runPhase3Migrations(pool,phase3Folder);
       assert.deepEqual(await attestIdentityInventory(pool,'PHASE3_WF01'),{stage:'PHASE3_WF01',ok:true,issues:[]});
       console.log('PASS read-only WF01 identity readiness catalog inventory');
+      assert.equal(sql(phase3CountSql),String(phase3Count));
       const applicationSchema=summary(target);
-      await runPhase3Migrations(pool,application);
+      await runPhase3Migrations(pool,phase3Folder);
       assert.deepEqual(summary(target),applicationSchema);
       await verifyApplicationSchema(fixturePool,guard);
       if(platformFixture){
@@ -478,7 +483,7 @@ try {
     }
     if (stageSummary!==null) assert.equal(sql(stageSummary,target,fresh),stageExpected);
     if (onboardingFixture) {
-      assert.equal(sql('SELECT count(*) FROM phase3_migrations.__drizzle_migrations',target,fresh),'5');
+      assert.equal(sql(phase3CountSql,target,fresh),String(phase3Count));
       assert.equal(sql(`SELECT count(*) FROM public.wf01_activations
         WHERE delivery_status='DELIVERED' AND delivery_attempts=2 AND delivered_at IS NOT NULL
           AND last_delivery_error_code IS NULL`,target,fresh),'1');

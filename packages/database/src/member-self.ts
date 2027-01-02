@@ -115,90 +115,82 @@ export function createMemberSummaryReader(pool: Pool, store: MemberAuthorityStor
         );
         const m = memberRows.rows[0];
         if (m) {
-          let membership: MemberSummaryProjection['membership'] = null;
-          let pendingAmountPaise = '0';
-          let totalPaidPaise = '0';
-          let recentPayments: MemberSummaryProjection['recentPayments'] = [];
-
-          try {
-            const termRes = await client.query<{
-              plan_name: string;
-              starts: string;
-              ends: string;
-              days_remaining: number;
-            }>(
-              `SELECT p.title AS plan_name, t.starts::text AS starts, t.ends::text AS ends,
-                      GREATEST(0, (t.ends - CURRENT_DATE))::int AS days_remaining
-               FROM gym_private.terms t
-               JOIN gym_private.plans p
-                 ON p.tenant_id = t.tenant_id AND p.plan = t.plan AND p.revision = t.revision
-               WHERE t.tenant_id = $1::uuid AND t.member = $2::uuid
-               ORDER BY t.ends DESC
-               LIMIT 1`,
-              [a.tenantId, a.memberId]
-            );
-            const term = termRes.rows[0];
-            if (term) {
-              membership = {
+          const termRes = await client.query<{
+            plan_name: string;
+            starts: string;
+            ends: string;
+            status: 'ACTIVE' | 'SCHEDULED' | 'EXPIRED';
+            days_remaining: number;
+          }>(
+            `SELECT p.title AS plan_name, t.starts::text AS starts, t.ends::text AS ends,
+                    CASE WHEN t.starts > CURRENT_DATE THEN 'SCHEDULED'
+                         WHEN t.ends < CURRENT_DATE THEN 'EXPIRED'
+                         ELSE 'ACTIVE' END AS status,
+                    GREATEST(0, (t.ends - CURRENT_DATE))::int AS days_remaining
+             FROM gym_private.terms t
+             JOIN gym_private.plans p
+               ON p.tenant_id = t.tenant_id AND p.plan = t.plan AND p.revision = t.revision
+             WHERE t.tenant_id = $1::uuid AND t.member = $2::uuid
+             ORDER BY (CURRENT_DATE BETWEEN t.starts AND t.ends) DESC,
+                      (t.starts > CURRENT_DATE) DESC,
+                      CASE WHEN t.starts > CURRENT_DATE THEN t.starts END ASC,
+                      t.starts DESC
+             LIMIT 1`,
+            [a.tenantId, a.memberId]
+          );
+          const term = termRes.rows[0];
+          const membership = term
+            ? {
                 planName: term.plan_name,
-                status: term.days_remaining > 0 ? 'ACTIVE' : 'EXPIRED',
+                status: term.status,
                 startDate: term.starts,
                 endDate: term.ends,
                 daysRemaining: term.days_remaining
-              };
-            }
+              }
+            : null;
 
-            const duesRes = await client.query<{
-              total_charged: string;
-              total_paid: string;
-            }>(
-              `SELECT
-                 COALESCE((SELECT SUM(c.amount)::text FROM gym_private.charges c WHERE c.tenant_id = $1::uuid AND c.member = $2::uuid), '0') AS total_charged,
-                 COALESCE((SELECT SUM(p.amount)::text FROM gym_private.payments p
-                           WHERE p.tenant_id = $1::uuid AND p.member = $2::uuid
-                             AND NOT EXISTS (SELECT 1 FROM gym_private.reversals r WHERE r.tenant_id = $1::uuid AND r.payment = p.id)), '0') AS total_paid`,
-              [a.tenantId, a.memberId]
-            );
-            const dRow = duesRes.rows[0];
-            if (dRow) {
-              const charged = BigInt(dRow.total_charged);
-              const paid = BigInt(dRow.total_paid);
-              totalPaidPaise = paid.toString();
-              pendingAmountPaise = charged > paid ? (charged - paid).toString() : '0';
-            }
+          const duesRes = await client.query<{
+            total_charged: string;
+            total_paid: string;
+          }>(
+            `SELECT
+               COALESCE((SELECT SUM(c.amount)::text FROM gym_private.charges c WHERE c.tenant_id = $1::uuid AND c.member = $2::uuid), '0') AS total_charged,
+               COALESCE((SELECT SUM(p.amount)::text FROM gym_private.payments p
+                         WHERE p.tenant_id = $1::uuid AND p.member = $2::uuid
+                           AND NOT EXISTS (SELECT 1 FROM gym_private.reversals r WHERE r.tenant_id = $1::uuid AND r.payment = p.id)), '0') AS total_paid`,
+            [a.tenantId, a.memberId]
+          );
+          const dRow = duesRes.rows[0];
+          // The aggregate always yields one row. COALESCE handles an empty ledger.
+          if (!dRow) throw Error('Missing member dues projection');
+          const charged = BigInt(dRow.total_charged);
+          const paid = BigInt(dRow.total_paid);
+          const totalPaidPaise = paid.toString();
+          const pendingAmountPaise = charged > paid ? (charged - paid).toString() : '0';
 
-            const payRes = await client.query<{
-              id: string;
-              amount: string;
-              paid_at: string;
-              receipt_ref: string;
-            }>(
-              `SELECT p.id::text AS id, p.amount::text AS amount, p.recorded_at::text AS paid_at,
-                      COALESCE(e.result->>'receiptRef', p.id::text) AS receipt_ref
-               FROM gym_private.payments p
-               LEFT JOIN gym_private.events e ON e.tenant_id = p.tenant_id AND e.request = p.id
-               WHERE p.tenant_id = $1::uuid AND p.member = $2::uuid
-                 AND NOT EXISTS (SELECT 1 FROM gym_private.reversals r WHERE r.tenant_id = $1::uuid AND r.payment = p.id)
-               ORDER BY p.recorded_at DESC
-               LIMIT 10`,
-              [a.tenantId, a.memberId]
-            );
-            recentPayments = payRes.rows.map((r) => ({
-              id: r.id,
-              amountPaise: r.amount,
-              mode: 'RECORDED',
-              paidAt: r.paid_at,
-              receiptRef: r.receipt_ref
-            }));
-          } catch (err: unknown) {
-            const code =
-              typeof err === 'object' && err !== null && 'code' in err
-                ? String((err as { code?: unknown }).code ?? '')
-                : '';
-            if (code !== '42P01' && code !== '42501') {
-              throw err;
-            }
-          }
+          const payRes = await client.query<{
+            id: string;
+            amount: string;
+            paid_at: string;
+            receipt_ref: string;
+          }>(
+            `SELECT p.id::text AS id, p.amount::text AS amount, p.recorded_at::text AS paid_at,
+                    COALESCE(e.result->>'receiptRef', p.id::text) AS receipt_ref
+             FROM gym_private.payments p
+             LEFT JOIN gym_private.events e ON e.tenant_id = p.tenant_id AND e.request = p.id
+             WHERE p.tenant_id = $1::uuid AND p.member = $2::uuid
+               AND NOT EXISTS (SELECT 1 FROM gym_private.reversals r WHERE r.tenant_id = $1::uuid AND r.payment = p.id)
+             ORDER BY p.recorded_at DESC
+             LIMIT 10`,
+            [a.tenantId, a.memberId]
+          );
+          const recentPayments = payRes.rows.map((r) => ({
+            id: r.id,
+            amountPaise: r.amount,
+            mode: 'RECORDED',
+            paidAt: r.paid_at,
+            receiptRef: r.receipt_ref
+          }));
 
           summary = {
             member: { id: m.id, fullName: m.full_name, dob: m.dob },
