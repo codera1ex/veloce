@@ -163,6 +163,15 @@ export {
   type ReviewEligibility
 } from './platform-administration.js';
 export { privateGymStore } from './private-gym.js';
+export {
+  createLeadIngestStore,
+  createPlatformLeadStore,
+  type OnboardingLeadStatus,
+  type OnboardingLeadRecord,
+  type LeadIngestInput,
+  type LeadIngestReceipt,
+  type ProvisionLeadResult
+} from './onboarding-leads.js';
 
 /** Separate explicit private migration. Never invoked by the normal migration tool. */
 export async function runPrivateGymMigrations(

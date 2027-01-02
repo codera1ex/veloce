@@ -43,6 +43,8 @@ export interface PlatformHttpOptions {
   ): Promise<unknown>;
   requestDeletion(accessDigest: string, input: Json): Promise<unknown>;
   reviewDeletion(accessDigest: string, deletionId: string, input: Json): Promise<unknown>;
+  listLeads?(accessDigest: string, status?: string): Promise<unknown>;
+  provisionLead?(accessDigest: string, leadId: string, input: Json): Promise<unknown>;
 }
 
 export function createPlatformRouter(opts: PlatformHttpOptions): Router {
@@ -83,7 +85,11 @@ export function createPlatformRouter(opts: PlatformHttpOptions): Router {
             return;
           }
           const message = err instanceof Error ? err.message : '';
-          if (message.includes('conflict') || message.includes('Conflict')) {
+          const pgCode =
+            typeof err === 'object' && err !== null && 'code' in err
+              ? String((err as { code?: unknown }).code ?? '')
+              : '';
+          if (pgCode === '23505' || message.includes('conflict') || message.includes('Conflict')) {
             res.status(409).json({ code: 'CONFLICT' });
             return;
           }
@@ -175,6 +181,45 @@ export function createPlatformRouter(opts: PlatformHttpOptions): Router {
     '/api/v1/platform/deletions/:id/review',
     handle(true, async (req, res, digest) => {
       res.json(await opts.reviewDeletion(digest, String(req.params.id), body(req)));
+    })
+  );
+
+  router.get(
+    '/api/v1/platform/leads',
+    handle(false, async (req, res, digest) => {
+      if (!opts.listLeads) {
+        res.status(503).json({ code: 'PLATFORM_UNAVAILABLE' });
+        return;
+      }
+      const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+      if (
+        rawStatus &&
+        !['pending_verification', 'provisioned', 'rejected'].includes(rawStatus)
+      ) {
+        res.status(400).json({ code: 'INVALID_INPUT' });
+        return;
+      }
+      const leads = await opts.listLeads(digest, rawStatus || undefined);
+      res.json({ leads });
+    })
+  );
+
+  router.post(
+    '/api/v1/platform/leads/:leadId/provision',
+    handle(true, async (req, res, digest) => {
+      if (!opts.provisionLead) {
+        res.status(503).json({ code: 'PLATFORM_UNAVAILABLE' });
+        return;
+      }
+      const leadId = String(req.params.leadId ?? '').trim();
+      if (!leadId || leadId.length > 120) {
+        res.status(400).json({ code: 'INVALID_INPUT' });
+        return;
+      }
+      const result = (await opts.provisionLead(digest, leadId, body(req))) as {
+        alreadyProvisioned?: boolean;
+      };
+      res.status(result?.alreadyProvisioned ? 200 : 201).json(result);
     })
   );
 

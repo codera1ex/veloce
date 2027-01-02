@@ -1,10 +1,12 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   assertPhase3RuntimeDisabled,
   readPhase4PlatformConfig,
   bootstrapPlatformServer,
   createStructuredLogger,
   IdentityService,
+  canonicalGymSelector,
+  digestOpaque,
   readIdentityConfig,
   PlatformEnrollmentService,
   readPlatformCustodyAdapter,
@@ -32,7 +34,9 @@ import {
   createBillingStore,
   createPlanStore,
   createRestrictionPort,
-  createDeletionStore
+  createDeletionStore,
+  createPlatformLeadStore,
+  type OnboardingLeadStatus
 } from '@gym-erp/database';
 
 async function main(): Promise<void> {
@@ -183,6 +187,62 @@ async function main(): Promise<void> {
           reviewKey,
           fingerprint: hashInput({ deletionId, tenantId, outcome, evidenceRef })
         });
+      },
+      listLeads: (digest, status) =>
+        createPlatformLeadStore(pool, digest).listLeads(status as OnboardingLeadStatus | undefined),
+      provisionLead: async (digest, leadId, input) => {
+        const suffix = process.env.PHASE2_GYM_SUFFIX?.trim() || 'fiitmantra.in';
+        const rawCode = String(input.gymCode ?? input.gym_code ?? '').trim();
+        const rawDomain = String(input.domainSuggestion ?? input.domain_suggestion ?? '').trim();
+        const ownerEmail = String(input.ownerEmail ?? input.owner_email ?? '')
+          .trim()
+          .toLowerCase();
+
+        const gymCode = canonicalGymSelector(rawCode, suffix);
+        if (!gymCode || gymCode.includes('.')) {
+          throw new Error('Invalid gym_code');
+        }
+        let domain: string | null = null;
+        if (rawDomain) {
+          const normalizedDomain = canonicalGymSelector(
+            rawDomain.includes('.') ? rawDomain : `${rawDomain}.${suffix}`,
+            suffix
+          );
+          if (!normalizedDomain || !normalizedDomain.includes('.')) {
+            throw new Error('Invalid domain_suggestion');
+          }
+          domain = normalizedDomain;
+        }
+        if (!ownerEmail || ownerEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
+          throw new Error('Invalid ownerEmail');
+        }
+
+        const token = randomBytes(32).toString('base64url');
+        const workforceKeyHex = process.env.PHASE2_WORKFORCE_KEY;
+        const tokenDigest =
+          workforceKeyHex && /^[0-9a-f]{64}$/i.test(workforceKeyHex)
+            ? digestOpaque(
+                Buffer.from(workforceKeyHex, 'hex'),
+                'gym_workforce',
+                'owner-initial-activation',
+                token
+              )
+            : createHash('sha256').update(token).digest('hex');
+
+        const res = await createPlatformLeadStore(pool, digest).provisionLead({
+          leadId,
+          gymCode,
+          domain,
+          ownerEmail,
+          tokenDigest
+        });
+
+        return {
+          ...res,
+          activationUrl: res.alreadyProvisioned
+            ? null
+            : `${origins.gymWebOrigin}/register?activate=${encodeURIComponent(token)}`
+        };
       }
     };
   }

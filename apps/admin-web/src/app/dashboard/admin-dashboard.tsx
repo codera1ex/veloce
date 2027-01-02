@@ -33,10 +33,11 @@ import {
   type AuditItem,
   type GymDetail,
   type GymListItem,
+  type OnboardingLeadItem,
   type PlanDraftVersion
 } from './api';
 
-type AdminTab = 'gyms' | 'plans' | 'audit' | 'deletions';
+type AdminTab = 'gyms' | 'leads' | 'plans' | 'audit' | 'deletions';
 type GymFilter =
   'All' | 'Pending' | 'Active' | 'Suspended' | 'NO_PLAN' | 'GRACE_PERIOD' | 'ARCHIVED';
 
@@ -72,6 +73,12 @@ export function AdminDashboard() {
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
   const [auditCursor, setAuditCursor] = useState<string | null>(null);
   const [planVersions, setPlanVersions] = useState<PlanDraftVersion[]>([]);
+  const [leads, setLeads] = useState<OnboardingLeadItem[]>([]);
+  const [provisionLead, setProvisionLead] = useState<OnboardingLeadItem | null>(null);
+  const [leadGymCode, setLeadGymCode] = useState('');
+  const [leadDomain, setLeadDomain] = useState('');
+  const [leadOwnerEmail, setLeadOwnerEmail] = useState('');
+  const [activationUrl, setActivationUrl] = useState('');
   const [selectedGym, setSelectedGym] = useState<GymDetail | null>(null);
   const [confirmLifecycle, setConfirmLifecycle] = useState<{
     gymId: string;
@@ -120,14 +127,15 @@ export function AdminDashboard() {
     setBusy(true);
     setError('');
     try {
-      const [gymsRes, auditRes, plansRes] = await Promise.all([
+      const [gymsRes, auditRes, plansRes, leadsRes] = await Promise.all([
         platformApi<{
           items: GymListItem[];
           counts?: { total: number; pending: number; active: number; suspended: number };
           nextCursor?: string | null;
         }>('gyms?limit=100'),
         platformApi<{ items: AuditItem[]; nextCursor?: string | null }>('audit?limit=100'),
-        platformApi<{ versions?: PlanDraftVersion[] }>('plans')
+        platformApi<{ versions?: PlanDraftVersion[] }>('plans'),
+        platformApi<{ leads?: OnboardingLeadItem[] }>('leads').catch(() => ({ leads: [] }))
       ]);
       setCounts(gymsRes.counts ?? null);
       setGyms(gymsRes.items ?? []);
@@ -135,6 +143,7 @@ export function AdminDashboard() {
       setAuditLogs(auditRes.items ?? []);
       setAuditCursor(auditRes.nextCursor ?? null);
       setPlanVersions(plansRes.versions ?? []);
+      setLeads(leadsRes.leads ?? []);
     } catch {
       setError('Unable to load platform data. Ensure MFA session and Phase 4 API are enabled.');
     } finally {
@@ -542,10 +551,43 @@ export function AdminDashboard() {
 
   const navItems: { id: AdminTab; label: string; icon: typeof Building2 }[] = [
     { id: 'gyms', label: 'Gyms & Tenants', icon: Building2 },
+    { id: 'leads', label: 'Onboarding Leads', icon: ShieldCheck },
     { id: 'plans', label: 'SaaS Plans', icon: Layers },
     { id: 'audit', label: 'Audit Logs', icon: Activity },
     { id: 'deletions', label: 'Deletion Reviews', icon: FileWarning }
   ];
+
+  async function handleProvisionLead(e: FormEvent) {
+    e.preventDefault();
+    if (!provisionLead || busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    setActivationUrl('');
+    try {
+      const res = await platformApi<{
+        alreadyProvisioned?: boolean;
+        tenantId?: string;
+        activationUrl?: string | null;
+      }>(`leads/${encodeURIComponent(provisionLead.leadId)}/provision`, {
+        gymCode: leadGymCode.trim().toLowerCase(),
+        domainSuggestion: leadDomain.trim().toLowerCase(),
+        ownerEmail: leadOwnerEmail.trim().toLowerCase()
+      });
+      setNotice(
+        res.alreadyProvisioned
+          ? `Lead ${provisionLead.leadId} was already provisioned (${res.tenantId ?? ''}).`
+          : `Provisioned tenant ${res.tenantId ?? ''} for ${provisionLead.gymName}.`
+      );
+      if (res.activationUrl) setActivationUrl(res.activationUrl);
+      setProvisionLead(null);
+      await refresh();
+    } catch {
+      setError('Unable to provision lead. Verify Gym Code/domain are unique and valid.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleSignOut() {
     if (await logout()) {
@@ -1223,6 +1265,151 @@ export function AdminDashboard() {
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {activeTab === 'leads' && (
+            <div className="space-y-4">
+              {activationUrl && (
+                <div className="dash-card rounded-2xl border border-emerald-500/30 p-4 text-xs">
+                  <p className="font-semibold text-[var(--dash-emerald)]">
+                    Owner Activation Link Ready
+                  </p>
+                  <p className="mt-1 break-all font-mono text-[var(--dash-text)]">
+                    {activationUrl}
+                  </p>
+                </div>
+              )}
+
+              <div className="dash-card rounded-2xl p-5">
+                <h2 className="text-sm font-semibold text-[var(--dash-text)]">
+                  Onboarding Leads ({leads.length})
+                </h2>
+                <p className="mt-1 text-xs text-[var(--dash-text-muted)]">
+                  Verify leads from fiitmantra.in and provision isolated ADMIN_INVITE tenants.
+                </p>
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[var(--dash-border)] text-[var(--dash-text-muted)]">
+                      <tr>
+                        <th className="py-2 pr-3">Gym &amp; City</th>
+                        <th className="py-2 pr-3">Owner</th>
+                        <th className="py-2 pr-3">Status</th>
+                        <th className="py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--dash-border)]">
+                      {leads.map((lead) => (
+                        <tr key={lead.id}>
+                          <td className="py-2.5 pr-3">
+                            <div className="font-medium text-[var(--dash-text)]">
+                              {lead.gymName}
+                            </div>
+                            <div className="text-[var(--dash-text-muted)]">{lead.city}</div>
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <div>{lead.ownerName}</div>
+                            <div className="font-mono text-[var(--dash-text-muted)]">
+                              {lead.ownerPhone}
+                            </div>
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 font-medium text-[var(--dash-accent)]">
+                              {lead.status}
+                            </span>
+                          </td>
+                          <td className="py-2.5 text-right">
+                            {lead.status === 'pending_verification' ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setProvisionLead(lead);
+                                  setLeadGymCode(lead.gymCodeSuggestion ?? '');
+                                  setLeadDomain(lead.domainSuggestion ?? '');
+                                  setLeadOwnerEmail(lead.ownerEmail ?? '');
+                                }}
+                                className="rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-500"
+                              >
+                                Provision
+                              </button>
+                            ) : (
+                              <span className="font-mono text-[var(--dash-text-muted)]">
+                                {lead.provisionedTenantId?.slice(0, 8) ?? '—'}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                      {leads.length === 0 && (
+                        <tr>
+                          <td colSpan={4} className="py-6 text-center text-[var(--dash-text-muted)]">
+                            No onboarding leads recorded yet.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {provisionLead && (
+                <form
+                  onSubmit={handleProvisionLead}
+                  className="dash-card space-y-3 rounded-2xl p-5 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-[var(--dash-text)]">
+                      Provision {provisionLead.gymName}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setProvisionLead(null)}
+                      className="text-[var(--dash-text-muted)] hover:text-[var(--dash-text)]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <label className="block space-y-1">
+                      <span className="text-[var(--dash-text-muted)]">Gym Code</span>
+                      <input
+                        required
+                        value={leadGymCode}
+                        onChange={(e) => setLeadGymCode(e.target.value)}
+                        placeholder="iron-core"
+                        className="w-full rounded-lg border border-[var(--dash-border)] bg-transparent px-3 py-2 text-[var(--dash-text)]"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[var(--dash-text-muted)]">Domain Suggestion</span>
+                      <input
+                        value={leadDomain}
+                        onChange={(e) => setLeadDomain(e.target.value)}
+                        placeholder="iron-core.fiitmantra.in"
+                        className="w-full rounded-lg border border-[var(--dash-border)] bg-transparent px-3 py-2 text-[var(--dash-text)]"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[var(--dash-text-muted)]">Owner Email</span>
+                      <input
+                        required
+                        type="email"
+                        value={leadOwnerEmail}
+                        onChange={(e) => setLeadOwnerEmail(e.target.value)}
+                        placeholder="owner@gym.in"
+                        className="w-full rounded-lg border border-[var(--dash-border)] bg-transparent px-3 py-2 text-[var(--dash-text)]"
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                  >
+                    Create Tenant &amp; Activation Link
+                  </button>
+                </form>
+              )}
             </div>
           )}
 

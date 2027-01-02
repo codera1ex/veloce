@@ -43,6 +43,22 @@ export type PlanDraftVersion = {
   staffLimit: number | null;
 };
 
+export type OnboardingLeadItem = {
+  id: string;
+  leadId: string;
+  gymName: string;
+  ownerName: string;
+  ownerPhone: string;
+  ownerEmail: string | null;
+  city: string;
+  message: string | null;
+  gymCodeSuggestion: string | null;
+  domainSuggestion: string | null;
+  status: 'pending_verification' | 'provisioned' | 'rejected';
+  provisionedTenantId: string | null;
+  createdAt: string;
+};
+
 export function parseInrToPaise(raw: string): number {
   const trimmed = raw.trim();
   if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) return NaN;

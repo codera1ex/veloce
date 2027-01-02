@@ -37,7 +37,8 @@ import {
   OwnerRecoveryStore,
   OwnerMailDispatcher,
   readOwnerMailKey,
-  createOnboardingPersistence
+  createOnboardingPersistence,
+  createLeadIngestStore
 } from '@gym-erp/database';
 
 async function main(): Promise<void> {
@@ -177,10 +178,17 @@ async function main(): Promise<void> {
       true
     );
 
+    const onboardingPoolUri = onboardingUri.toString();
+    void onboardingPoolUri;
+    const leadIngestSecret = process.env.LEAD_INGEST_HMAC_SECRET?.trim() || undefined;
+    const leadIngestStore = createLeadIngestStore(onboardingPool);
+
     onboarding = {
       origin: origins.gymWebOrigin,
       identity: identityService,
       trustedProxies: settings.trustedProxies,
+      leadIngestSecret,
+      ingestLead: (input) => leadIngestStore.ingestLead(input),
       register: async (input, ip) => {
         const displayName = typeof input.displayName === 'string' ? input.displayName.trim() : '';
         const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';

@@ -13,7 +13,8 @@ import { createStructuredLogger, resolveCorrelationId } from './logger.js';
 import { attachGracefulShutdown } from './lifecycle.js';
 import { createIdentityRouter, type IdentityHttpOptions } from './identity-http.js';
 import { createPlatformRouter, type PlatformHttpOptions } from './platform-http.js';
-export { IdentityService } from './identity-auth.js';
+export { IdentityService, canonicalGymSelector } from './identity-auth.js';
+export { digestOpaque } from './identity-crypto.js';
 export { readIdentityConfig } from './identity-config.js';
 
 export { HealthController, ReadinessControllerState, HEALTH_PROBE_PORT, READINESS_STATE };
