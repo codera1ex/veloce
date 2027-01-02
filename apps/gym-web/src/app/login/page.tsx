@@ -271,7 +271,7 @@ export default function GymLoginPage() {
         )}
 
         {signedIn ? (
-          operations && needsPlan ? (
+          needsPlan ? (
             <ApprovedOffer />
           ) : operations ? (
             <div className="mt-5 space-y-3">

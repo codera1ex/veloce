@@ -194,6 +194,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     );
   }, [commands, cmdQuery]);
 
+  useEffect(() => {
+    if (!checking && !unavailable && !signedIn) {
+      const target = pathname && pathname.startsWith('/dashboard') ? pathname : '/dashboard';
+      router.replace(`/login?next=${encodeURIComponent(target)}`);
+    }
+  }, [checking, unavailable, signedIn, pathname, router]);
+
   if (checking) {
     return (
       <div className="dash-shell flex min-h-screen items-center justify-center text-sm text-[var(--dash-text-muted)]">
