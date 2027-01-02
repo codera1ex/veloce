@@ -22,9 +22,22 @@ export function readLiveGymOperationsConfig(env: Record<string, string | undefin
   if (value !== undefined && value !== 'true' && value !== 'false') {
     throw new Error('Invalid Phase56 gym operations switch');
   }
+  const p5 = env.PHASE5_MIGRATIONS_ENABLED;
+  if (p5 !== undefined && p5 !== 'true' && p5 !== 'false') {
+    throw new Error('Invalid Phase5 migration switch');
+  }
+  const p6 = env.PHASE6_MIGRATIONS_ENABLED;
+  if (p6 !== undefined && p6 !== 'true' && p6 !== 'false') {
+    throw new Error('Invalid Phase6 migration switch');
+  }
   const enabled = value === 'true';
   if (enabled && env.PHASE2_AUTH_ENABLED !== 'true') {
     throw new Error('Phase 2 auth prerequisite required for Phase 5/6 gym operations');
+  }
+  if (enabled && (p5 === 'false' || p6 === 'false')) {
+    throw new Error(
+      'Phase 5 and Phase 6 migrations must be enabled when PHASE56_GYM_OPERATIONS_ENABLED is true'
+    );
   }
   return { enabled };
 }

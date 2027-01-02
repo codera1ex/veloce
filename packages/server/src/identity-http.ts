@@ -1,6 +1,6 @@
-import {isIP} from 'node:net';
 import express,{type Request,type Response,type NextFunction,type Router} from 'express';
 import {IdentityService,IdentityRejected,type Realm,type LoginResult,type TokenPair} from './identity-auth.js';
+import {resolveClientIp} from './proxy-ip.js';
 
 type Json=Record<string,unknown>;
 const body=(req:Request):Json=>req.body&&typeof req.body==='object'&&!Array.isArray(req.body)?req.body as Json:{};
@@ -53,11 +53,9 @@ export function createIdentityRouter(runtime:'gym'|'platform',opts:IdentityHttpO
  // Request IP comes from the socket, never unverified forwarded headers. Deployments must configure
  // a verified trusted proxy addressing contract before release; proxy absence is conservative.
  const ip=(req:Request)=>{
-  const peer=(req.socket.remoteAddress??'unknown').replace(/^::ffff:/,'');
-  if(!opts.trustedProxies?.includes(peer))return peer;
-  const forwarded=header(req,'x-forwarded-for');
-  if(!isIP(forwarded))throw new IdentityRejected(403,'REQUEST_DENIED');
-  return forwarded;
+  const resolved=resolveClientIp(req.socket.remoteAddress,header(req,'x-forwarded-for')||undefined,opts.trustedProxies);
+  if(!resolved)throw new IdentityRejected(403,'REQUEST_DENIED');
+  return resolved;
  };
  const web=(req:Request,authenticated=false)=>{
   if(header(req,'origin')!==opts.origin||header(req,'x-exgym-request')!=='1'||header(req,'authorization'))throw new IdentityRejected(403,'REQUEST_DENIED');

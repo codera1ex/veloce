@@ -56,5 +56,17 @@ export function resolveMigrationPlan(env: Record<string, string | undefined>): M
   );
   if (phase6 && !phase5) throw new Error('Phase5 migration prerequisite');
 
+  if (env.PHASE3_ONBOARDING_ENABLED === 'true' && !phase3) {
+    throw new Error('PHASE3_MIGRATIONS_ENABLED must be true when PHASE3_ONBOARDING_ENABLED is true');
+  }
+  if (env.PHASE4_PLATFORM_ENABLED === 'true' && !phase4) {
+    throw new Error('PHASE4_MIGRATIONS_ENABLED must be true when PHASE4_PLATFORM_ENABLED is true');
+  }
+  if (env.PHASE56_GYM_OPERATIONS_ENABLED === 'true' && (!phase5 || !phase6)) {
+    throw new Error(
+      'PHASE5_MIGRATIONS_ENABLED and PHASE6_MIGRATIONS_ENABLED must both be true when PHASE56_GYM_OPERATIONS_ENABLED is true'
+    );
+  }
+
   return { phase2, phase3, phase4, phase5, phase6 };
 }

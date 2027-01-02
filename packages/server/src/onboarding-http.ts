@@ -1,6 +1,6 @@
-import { isIP } from 'node:net';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import { IdentityRejected, type IdentityService } from './identity-auth.js';
+import { resolveClientIp } from './proxy-ip.js';
 
 type Json = Record<string, unknown>;
 const body = (req: Request): Json =>
@@ -71,11 +71,13 @@ export function createOnboardingRouter(opts: OnboardingHttpOptions): Router {
     opts.trustedProxies instanceof Set ? opts.trustedProxies : new Set(opts.trustedProxies ?? []);
 
   const clientIp = (req: Request) => {
-    const peer = (req.socket.remoteAddress ?? 'unknown').replace(/^::ffff:/, '');
-    if (!trusted.has(peer)) return peer;
-    const forwarded = header(req, 'x-forwarded-for');
-    if (!isIP(forwarded)) throw new IdentityRejected(403, 'REQUEST_DENIED');
-    return forwarded;
+    const resolved = resolveClientIp(
+      req.socket.remoteAddress,
+      header(req, 'x-forwarded-for') || undefined,
+      trusted
+    );
+    if (!resolved) throw new IdentityRejected(403, 'REQUEST_DENIED');
+    return resolved;
   };
 
   const verifyWebOrigin = (req: Request) => {

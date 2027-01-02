@@ -17,6 +17,7 @@ import { SyntheticSaasCatalogController } from './saas-catalog.js';
 export { IdentityService } from './identity-auth.js';
 export { readIdentityConfig } from './identity-config.js';
 export { createRecoveryHttpPort } from './identity-recovery-service.js';
+export { resolveClientIp } from './proxy-ip.js';
 
 export { HealthController, ReadinessControllerState, HEALTH_PROBE_PORT, READINESS_STATE };
 export type { HealthProbePort };
