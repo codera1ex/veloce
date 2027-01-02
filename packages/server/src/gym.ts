@@ -14,6 +14,7 @@ import { attachGracefulShutdown } from './lifecycle.js';
 import { createIdentityRouter, type IdentityHttpOptions } from './identity-http.js';
 import { createOnboardingRouter, type OnboardingHttpOptions } from './onboarding-http.js';
 import { SyntheticSaasCatalogController } from './saas-catalog.js';
+export { createIdentityRouter, type IdentityHttpOptions } from './identity-http.js';
 export { IdentityService } from './identity-auth.js';
 export { readIdentityConfig } from './identity-config.js';
 export { createRecoveryHttpPort } from './identity-recovery-service.js';

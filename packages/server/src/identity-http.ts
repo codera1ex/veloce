@@ -132,6 +132,8 @@ export function createIdentityRouter(runtime:'gym'|'platform',opts:IdentityHttpO
   router.post('/api/v1/auth/member/logout',handle(async(req,res)=>{mobile(req);await svc.logout('MEMBER',token(req),'access');res.sendStatus(204)}));
   router.get('/api/v1/member/me',handle(async(req,res)=>{mobile(req);const a=await svc.memberProfile(token(req));
    if(!a)throw new IdentityRejected(401,'AUTHENTICATION_REQUIRED');res.json({id:a.id,fullName:a.full_name,dob:a.dob})}));
+  router.get('/api/v1/member/me/summary',handle(async(req,res)=>{mobile(req);const summary=await svc.memberSummary(token(req));
+   if(!summary)throw new IdentityRejected(401,'AUTHENTICATION_REQUIRED');res.set('Cache-Control','no-store').json(summary)}));
   router.patch('/api/v1/member/me/dob',handle(async(req,res)=>{mobile(req);const b=body(req);
    const dob=str(b.dob);
    if(!exact(b,['dob'])||!/^\d{4}-\d{2}-\d{2}$/.test(dob)||!Number.isFinite(Date.parse(dob))||new Date(dob).toISOString().slice(0,10)!==dob)throw new IdentityRejected(400,'INVALID_INPUT');

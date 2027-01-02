@@ -22,6 +22,8 @@ export function getMobileFoundationSummary(): {
 }
 
 export * from './identity-contract.js';
+export * from './api-client.js';
+export * from './screens.js';
 
 /** Phase 9 shared offline product view model; native runtime is not yet installed. */
 export {MEMBER_PREVIEW_SCENARIOS,memberMobilePreview,previewMemberDob} from '@gym-erp/contracts';

@@ -1,6 +1,6 @@
 import type {Pool} from 'pg';
 import {claimDiscoveryDetailed,createPersistedMemberReader,lookupPlatform,persistedMemberAuthority} from './identity-store.js';
-import {createMemberProfileReader} from './member-self.js';
+import {createMemberProfileReader, createMemberSummaryReader} from './member-self.js';
 
 export type AuthRealm='PLATFORM'|'WORKFORCE'|'MEMBER';
 export type LoginCandidate={actor_id:string;tenant_id?:string;credential_version:number;permission_version?:string;identity_version?:string;password_hash:string;temporary?:boolean;alias_id?:string|null;alias_version?:string|null};
@@ -8,6 +8,7 @@ export function createAuthStore(pool:Pool){
  const one=async<T extends Record<string,unknown>>(query:string,args:unknown[]) => (await pool.query<T>(query,args)).rows[0]??null;
  const value=async<T>(query:string,args:unknown[]) => (await one<{value:T}>(query,args))?.value??null;
  const readProfile=createMemberProfileReader(pool,persistedMemberAuthority());
+ const readSummary=createMemberSummaryReader(pool,persistedMemberAuthority());
  return {
   maintenance:async(realm:'GYM'|'PLATFORM')=>{await pool.query('SELECT public.phase2_purge_rate_events()');if(realm==='GYM')await pool.query('SELECT public.phase2_purge_discovery()')},
   rate:(realm:AuthRealm,op:string,ip:string,identity:string,selector?:string)=>value<boolean>('SELECT public.phase2_rate_take($1,$2,$3,$4,$5) AS value',[realm,op,ip,identity,selector??null]),
@@ -43,6 +44,7 @@ export function createAuthStore(pool:Pool){
   changeMemberPassword:(ref:string,version:number,hash:string)=>value<boolean>('SELECT public.phase2_member_change_password($1,$2,$3) AS value',[ref,version,hash]),
   memberIdentity:createPersistedMemberReader(pool),
   memberProfile:readProfile,
+  memberSummary:readSummary,
   memberDob:(ref:string,dob:string)=>value<boolean>('SELECT public.phase2_update_member_dob($1,$2::date) AS value',[ref,dob]),
   workforceIdentity:(ref:string)=>one<{actor_id:string;tenant_id:string;role:'OWNER'|'STAFF';billing_status:string;keys:string[]}>('SELECT a.*,public.phase2_current_workforce_grants($1) AS keys FROM public.phase2_workforce_authority($1) a',[ref]),
   platformIdentity:async(ref:string)=>{const c=await pool.connect();try{return await lookupPlatform(c,ref)}finally{c.release()}}

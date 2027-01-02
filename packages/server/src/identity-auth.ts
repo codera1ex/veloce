@@ -33,6 +33,12 @@ export interface AuthPort {
  memberPassword(ref:string):Promise<{actor_id:string;tenant_id:string;credential_version:number;password_hash:string}|null>;
  changeMemberPassword(ref:string,version:number,hash:string):Promise<boolean|null>;
  memberProfile: (ref:string)=>Promise<Readonly<{id:string;full_name:string;dob:string|null}>|null>;
+ memberSummary?: (ref:string)=>Promise<Readonly<{
+  member:Readonly<{id:string;fullName:string;dob:string|null}>;
+  membership:Readonly<{planName:string;status:string;startDate:string;endDate:string;daysRemaining:number}>|null;
+  dues:Readonly<{pendingAmountPaise:string;totalPaidPaise:string}>;
+  recentPayments:ReadonlyArray<Readonly<{id:string;amountPaise:string;mode:string;paidAt:string;receiptRef:string}>>;
+ }>|null>;
  memberDob: (ref:string,dob:string)=>Promise<boolean|null>;
  workforceIdentity: (ref:string)=>Promise<{actor_id:string;tenant_id:string;role:'OWNER'|'STAFF';billing_status:string;keys:string[]}|null>;
  platformIdentity: (ref:string)=>Promise<{actor_id:string}|null>;
@@ -194,6 +200,7 @@ export class IdentityService{
   return await this.store.changeMemberPassword(ref,a.credential_version,hash)?true:this.deny('MEMBER','RECOVERY');
  }
  async memberProfile(token:string){return opaque.test(token)?this.store.memberProfile(this.digest('MEMBER','access',token)):null}
+ async memberSummary(token:string){return opaque.test(token)&&this.store.memberSummary?this.store.memberSummary(this.digest('MEMBER','access',token)):null}
  async memberDob(token:string,dob:string){return opaque.test(token)?this.store.memberDob(this.digest('MEMBER','access',token),dob):false}
  async who(realm:'PLATFORM'|'WORKFORCE',token:string){
   if(!opaque.test(token))return null;const ref=this.digest(realm,'access',token);
