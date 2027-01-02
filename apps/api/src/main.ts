@@ -149,7 +149,11 @@ async function main(): Promise<void> {
     onboardingUri.username = 'app_onboarding_svc';
     onboardingUri.password = onboardingSvcPassword;
     onboardingPool = createBoundedPool({ connectionString: onboardingUri.toString(), max: 5 });
-    const onboardingPersistence = createOnboardingPersistence(onboardingPool);
+    const onboardingPersistence = createOnboardingPersistence(
+      onboardingPool,
+      undefined,
+      settings.config.suffix
+    );
     const recipientContext = new AsyncLocalStorage<string>();
     const postgresOnboarding = createPostgresOnboarding(
       {
@@ -288,31 +292,34 @@ async function main(): Promise<void> {
 
   let billing: BillingHttpOptions | undefined;
   if (gatewayConfig.enabled && settings && identityService) {
+    const gatewayActor = process.env.PHASE7_GATEWAY_ACTOR_ID;
+    if (!gatewayActor || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(gatewayActor)) {
+      throw Error(
+        'PHASE7_GATEWAY_ACTOR_ID must identify the platform account authorizing gateway settlement'
+      );
+    }
     const gateway = createSaasGatewayAdapter(gatewayConfig);
     const gatewayBilling = createGatewayBillingPort(pool);
     billing = {
       origin: origins.gymWebOrigin,
       identity: identityService,
       gateway,
+      quote: (access) =>
+        gatewayBilling.quote(identityService.digest('WORKFORCE', 'access', access)),
+      bindOrder: (access, order, cycle) =>
+        gatewayBilling.bindOrder(
+          identityService.digest('WORKFORCE', 'access', access),
+          order,
+          cycle,
+          gatewayActor
+        ),
       onPaymentCaptured: async (event) => {
-        if (
-          !event.tenantId ||
-          !event.subscriptionId ||
-          !event.planVersionId ||
-          !event.targetCycle ||
-          !event.amountPaise
-        ) {
-          throw new Error('Incomplete gateway settlement metadata');
+        if (!event.orderId || event.currency !== 'INR' || !event.amountPaise) {
+          throw new Error('Incomplete gateway settlement');
         }
-        return gatewayBilling.applyCapturedPayment({
-          provider: event.provider,
-          providerEventId: event.providerEventId,
-          tenantId: event.tenantId,
-          subscriptionId: event.subscriptionId,
-          planVersionId: event.planVersionId,
-          targetCycle: event.targetCycle,
-          amountPaise: event.amountPaise
-        });
+        // A signed capture is matched to the order created by this service.
+        // Never select a tenant from payment notes or client-submitted fields.
+        return gatewayBilling.settleOrder(event.provider, event.orderId, event.amountPaise);
       }
     };
   }

@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react';
 import { useAuthSession } from '../login/use-auth-session';
 import { gymApi, type FinanceReport, type OperationsView } from './api';
 
@@ -15,6 +23,7 @@ type DashboardContextValue = {
   signedIn: boolean;
   checking: boolean;
   operations: boolean;
+  needsPlan: boolean;
   unavailable: boolean;
   revalidate: () => Promise<void>;
   logout: () => Promise<boolean>;
@@ -25,7 +34,8 @@ type DashboardContextValue = {
 const DashboardContext = createContext<DashboardContextValue | null>(null);
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
-  const { signedIn, checking, operations, unavailable, revalidate, logout } = useAuthSession();
+  const { signedIn, checking, operations, needsPlan, unavailable, revalidate, logout } =
+    useAuthSession();
   const [view, setView] = useState<OperationsView | null>(null);
   const [report, setReport] = useState<FinanceReport | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,18 +66,24 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const generation = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++generation.current;
+    const current = () => request === generation.current;
     setLoading(true);
     setError('');
     try {
       const nextView = await gymApi<OperationsView>('operations', { op: 'read' });
+      if (!current()) return;
       setView(nextView);
       if (nextView.readOnly || nextView.role !== 'OWNER') setReport(null);
       if (nextView.role === 'OWNER' && !nextView.readOnly) {
         try {
           const staffRes = await gymApi<{ staff: OperationsView['staff'] }>('staff');
+          if (!current()) return;
           setView((prev) => (prev ? { ...prev, staff: staffRes.staff } : prev));
         } catch {
+          if (!current()) return;
           setView((prev) => (prev ? { ...prev, staff: [] } : prev));
           setError('Unable to load staff directory.');
         }
@@ -75,28 +91,36 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       if (!nextView.readOnly && nextView.role === 'OWNER') {
         try {
           const nextReport = await gymApi<FinanceReport>('operations', { op: 'report' });
+          if (!current()) return;
           setReport(nextReport);
         } catch {
+          if (!current()) return;
           setReport(null);
         }
       }
     } catch {
+      if (!current()) return;
+      setView(null);
       setReport(null);
       setError('Unable to load gym operations. Please verify your session.');
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (signedIn && operations) {
+    if (signedIn && operations && !needsPlan) {
       void refresh();
     } else {
+      setLoading(false);
       setView(null);
       setReport(null);
       setError('');
     }
-  }, [signedIn, operations, refresh]);
+    return () => {
+      generation.current++;
+    };
+  }, [signedIn, operations, needsPlan, refresh]);
 
   return (
     <DashboardContext.Provider
@@ -109,6 +133,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         signedIn,
         checking,
         operations,
+        needsPlan,
         unavailable,
         revalidate,
         logout,

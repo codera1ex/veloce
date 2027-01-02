@@ -1,4 +1,4 @@
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import { IdentityRejected, type IdentityService } from './identity-auth.js';
 
@@ -7,6 +7,9 @@ export type SaasGatewayProvider = 'synthetic' | 'razorpay' | 'cashfree';
 export type SaasCheckoutInput = Readonly<{
   tenantId: string;
   planCode: string;
+  subscriptionId: string;
+  planVersionId: string;
+  targetCycle: string;
   amountPaise: string;
   currency: 'INR';
   idempotencyKey: string;
@@ -24,6 +27,8 @@ export type SaasWebhookEvent = Readonly<{
   provider: SaasGatewayProvider;
   providerEventId: string;
   eventType: 'payment.captured' | 'ignored';
+  orderId?: string;
+  currency?: string;
   tenantId?: string;
   subscriptionId?: string;
   planVersionId?: string;
@@ -128,14 +133,21 @@ export class RazorpaySaasAdapter implements SaasPaymentGatewayPort {
         amount: Number(input.amountPaise),
         currency: input.currency,
         receipt: input.idempotencyKey.slice(0, 40),
-        notes: { tenantId: input.tenantId, planCode: input.planCode }
+        notes: {
+          tenantId: input.tenantId,
+          planCode: input.planCode,
+          subscriptionId: input.subscriptionId,
+          planVersionId: input.planVersionId,
+          targetCycle: input.targetCycle
+        }
       })
     });
     if (!res.ok) {
       throw new Error(`Razorpay checkout failed (${res.status})`);
     }
     const data = (await res.json()) as { id?: string };
-    const checkoutId = data.id ?? `rzp_ord_${randomUUID()}`;
+    if (!data.id) throw Error('Missing provider order');
+    const checkoutId = data.id;
     return {
       provider: 'razorpay',
       checkoutId,
@@ -152,9 +164,7 @@ export class RazorpaySaasAdapter implements SaasPaymentGatewayPort {
     const sig = (input.headers['x-razorpay-signature'] ?? '').trim();
     if (!/^[0-9a-f]{64}$/i.test(sig)) return null;
 
-    const expected = createHmac('sha256', this.config.webhookSecret)
-      .update(input.rawBody)
-      .digest();
+    const expected = createHmac('sha256', this.config.webhookSecret).update(input.rawBody).digest();
     const provided = Buffer.from(sig, 'hex');
     if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) {
       return null;
@@ -171,8 +181,7 @@ export class RazorpaySaasAdapter implements SaasPaymentGatewayPort {
     const payload = (parsed.payload as Record<string, unknown> | undefined) ?? {};
     const paymentEntity =
       ((payload.payment as Record<string, unknown> | undefined)?.entity as
-        | Record<string, unknown>
-        | undefined) ?? {};
+        Record<string, unknown> | undefined) ?? {};
     const notes = (paymentEntity.notes as Record<string, unknown> | undefined) ?? {};
     const providerEventId =
       (typeof input.headers['x-razorpay-event-id'] === 'string' &&
@@ -190,6 +199,8 @@ export class RazorpaySaasAdapter implements SaasPaymentGatewayPort {
       provider: 'razorpay',
       providerEventId,
       eventType: 'payment.captured',
+      orderId: typeof paymentEntity.order_id === 'string' ? paymentEntity.order_id : undefined,
+      currency: typeof paymentEntity.currency === 'string' ? paymentEntity.currency : undefined,
       tenantId: typeof notes.tenantId === 'string' ? notes.tenantId : undefined,
       subscriptionId: typeof notes.subscriptionId === 'string' ? notes.subscriptionId : undefined,
       planVersionId: typeof notes.planVersionId === 'string' ? notes.planVersionId : undefined,
@@ -223,14 +234,21 @@ export class CashfreeSaasAdapter implements SaasPaymentGatewayPort {
         order_id: input.idempotencyKey.slice(0, 45),
         order_amount: Number(input.amountPaise) / 100,
         order_currency: input.currency,
-        order_meta: { tenantId: input.tenantId, planCode: input.planCode }
+        order_tags: {
+          tenantId: input.tenantId,
+          planCode: input.planCode,
+          subscriptionId: input.subscriptionId,
+          planVersionId: input.planVersionId,
+          targetCycle: input.targetCycle
+        }
       })
     });
     if (!res.ok) {
       throw new Error(`Cashfree checkout failed (${res.status})`);
     }
     const data = (await res.json()) as { order_id?: string; payment_session_id?: string };
-    const checkoutId = data.order_id ?? `cf_ord_${randomUUID()}`;
+    if (!data.order_id || !data.payment_session_id) throw Error('Missing provider order');
+    const checkoutId = data.order_id;
     return {
       provider: 'cashfree',
       checkoutId,
@@ -284,6 +302,8 @@ export class CashfreeSaasAdapter implements SaasPaymentGatewayPort {
       provider: 'cashfree',
       providerEventId,
       eventType: 'payment.captured',
+      orderId: typeof order.order_id === 'string' ? order.order_id : undefined,
+      currency: typeof payment.payment_currency === 'string' ? payment.payment_currency : undefined,
       tenantId: typeof tags.tenantId === 'string' ? tags.tenantId : undefined,
       subscriptionId: typeof tags.subscriptionId === 'string' ? tags.subscriptionId : undefined,
       planVersionId: typeof tags.planVersionId === 'string' ? tags.planVersionId : undefined,
@@ -329,6 +349,8 @@ export interface BillingHttpOptions {
   origin: string;
   identity: IdentityService;
   gateway: SaasPaymentGatewayPort;
+  quote?(access: string): Promise<Omit<SaasCheckoutInput, 'currency' | 'idempotencyKey'> | null>;
+  bindOrder?(access: string, order: SaasCheckoutResult, cycle: string): Promise<void>;
   onPaymentCaptured(event: SaasWebhookEvent): Promise<{ duplicate: boolean; periodId?: string }>;
 }
 
@@ -376,7 +398,8 @@ export function createBillingRouter(opts: BillingHttpOptions): Router {
       const cookies = parseCookies(req);
       const access = cookies.get('__Host-gym') ?? '';
       const refresh = cookies.get('__Host-gym-refresh') ?? '';
-      const csrf = typeof req.headers['x-csrf-token'] === 'string' ? req.headers['x-csrf-token'] : '';
+      const csrf =
+        typeof req.headers['x-csrf-token'] === 'string' ? req.headers['x-csrf-token'] : '';
       if (!opts.identity.verifyCsrf('WORKFORCE', refresh, csrf)) {
         throw new IdentityRejected(403, 'REQUEST_DENIED');
       }
@@ -405,13 +428,28 @@ export function createBillingRouter(opts: BillingHttpOptions): Router {
         throw new IdentityRejected(400, 'INVALID_INPUT');
       }
 
+      if (!opts.quote || !opts.bindOrder) throw Error('Checkout unavailable');
+      const quote = await opts.quote(access);
+      if (
+        !quote ||
+        quote.tenantId !== actor.tenant_id ||
+        quote.planCode !== planCode ||
+        quote.amountPaise !== amountPaise
+      ) {
+        throw new IdentityRejected(409, 'INVALID_INPUT');
+      }
+      const scopedKey = createHash('sha256')
+        .update(
+          JSON.stringify([quote.tenantId, quote.subscriptionId, quote.targetCycle, idempotencyKey])
+        )
+        .digest('hex')
+        .slice(0, 32);
       const result = await opts.gateway.createCheckout({
-        tenantId: actor.tenant_id,
-        planCode,
-        amountPaise,
+        ...quote,
         currency: 'INR',
-        idempotencyKey
+        idempotencyKey: scopedKey
       });
+      await opts.bindOrder(access, result, quote.targetCycle);
       res.status(201).json(result);
     })
   );
@@ -426,12 +464,15 @@ export function createBillingRouter(opts: BillingHttpOptions): Router {
       }
     }),
     handle(async (req, res) => {
-      const provider = String(req.params.provider ?? '').trim().toLowerCase();
+      const provider = String(req.params.provider ?? '')
+        .trim()
+        .toLowerCase();
       if (provider !== opts.gateway.provider) {
         throw new IdentityRejected(404, 'PROVIDER_MISMATCH');
       }
 
-      const rawBody = (req as Request & { rawBody?: string }).rawBody ?? JSON.stringify(req.body ?? {});
+      const rawBody =
+        (req as Request & { rawBody?: string }).rawBody ?? JSON.stringify(req.body ?? {});
       const headers: Record<string, string | undefined> = {};
       for (const [k, v] of Object.entries(req.headers)) {
         if (typeof v === 'string') headers[k.toLowerCase()] = v;
@@ -448,7 +489,9 @@ export function createBillingRouter(opts: BillingHttpOptions): Router {
       }
 
       const outcome = await opts.onPaymentCaptured(event);
-      res.status(200).json({ ok: true, duplicate: outcome.duplicate, periodId: outcome.periodId ?? null });
+      res
+        .status(200)
+        .json({ ok: true, duplicate: outcome.duplicate, periodId: outcome.periodId ?? null });
     })
   );
 

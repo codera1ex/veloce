@@ -63,6 +63,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     error,
     refresh,
     signedIn,
+    needsPlan,
     checking,
     operations,
     unavailable,
@@ -107,9 +108,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   const isOwner = view?.role === 'OWNER';
   const canPlans =
-    !view || isOwner || hasPermission(view, 'plans.view') || hasPermission(view, 'membership.renew');
-  const canRegisterMember = Boolean(isOwner) || (view ? hasPermission(view, 'members.register') : false);
-  const canCollectPayment = Boolean(isOwner) || (view ? hasPermission(view, 'payments.record') : false);
+    !view ||
+    isOwner ||
+    hasPermission(view, 'plans.view') ||
+    hasPermission(view, 'membership.renew');
+  const canRegisterMember =
+    Boolean(isOwner) || (view ? hasPermission(view, 'members.register') : false);
+  const canCollectPayment =
+    Boolean(isOwner) || (view ? hasPermission(view, 'payments.record') : false);
 
   const navItems: NavItem[] = useMemo(
     () => [
@@ -117,9 +123,24 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       { href: '/dashboard/members', label: 'Members', icon: Users, visible: true },
       { href: '/dashboard/plans', label: 'Membership Plans', icon: Dumbbell, visible: canPlans },
       { href: '/dashboard/payments', label: 'Payments & Dues', icon: CreditCard, visible: true },
-      { href: '/dashboard/expenses', label: 'Expenses & P&L', icon: Receipt, visible: Boolean(isOwner) },
-      { href: '/dashboard/staff', label: 'Staff & Roles', icon: ShieldCheck, visible: Boolean(isOwner) },
-      { href: '/dashboard/settings', label: 'Gym Settings', icon: Settings, visible: Boolean(isOwner) }
+      {
+        href: '/dashboard/expenses',
+        label: 'Expenses & P&L',
+        icon: Receipt,
+        visible: Boolean(isOwner)
+      },
+      {
+        href: '/dashboard/staff',
+        label: 'Staff & Roles',
+        icon: ShieldCheck,
+        visible: Boolean(isOwner)
+      },
+      {
+        href: '/dashboard/settings',
+        label: 'Gym Settings',
+        icon: Settings,
+        visible: Boolean(isOwner)
+      }
     ],
     [canPlans, isOwner]
   );
@@ -195,13 +216,21 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   }, [commands, cmdQuery]);
 
   useEffect(() => {
-    if (!checking && !unavailable && !signedIn) {
+    if (!checking && !unavailable && (!signedIn || needsPlan)) {
       const target = pathname && pathname.startsWith('/dashboard') ? pathname : '/dashboard';
       router.replace(`/login?next=${encodeURIComponent(target)}`);
     }
-  }, [checking, unavailable, signedIn, pathname, router]);
+  }, [checking, unavailable, signedIn, needsPlan, pathname, router]);
 
-  if (checking) {
+  useEffect(() => {
+    if (!signedIn || !view?.readOnly) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh();
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [signedIn, view?.readOnly, refresh]);
+
+  if (checking || (signedIn && needsPlan)) {
     return (
       <div className="dash-shell flex min-h-screen items-center justify-center text-sm text-[var(--dash-text-muted)]">
         Checking session...
@@ -242,8 +271,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             members, renewals, and your payment ledger.
           </p>
           <div className={ui.edgePortalNote}>
-            Members sign in through the <strong>ExGYM Android app</strong>. Platform
-            administrators should use the Admin Portal.
+            Members sign in through the <strong>ExGYM Android app</strong>. Platform administrators
+            should use the Admin Portal.
           </div>
           <div className={ui.edgeFallbackActions}>
             <a href="/login?next=/dashboard" className={ui.primaryAction}>
@@ -255,20 +284,20 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!operations) {
+  if (!operations || view?.readOnly) {
     return (
       <main className={ui.edgeFallbackShell}>
         <div role="status" className={ui.edgeFallbackCard}>
           <p className={ui.edgeFallbackEyebrow}>ExGYM · Workspace</p>
           <h1 className={ui.edgeFallbackTitle}>Access paused</h1>
           <p className={ui.edgeFallbackCopy}>
-            Your gym&apos;s subscription or workspace status requires Owner attention. Contact your
-            Gym Owner or open the workspace overview to check status.
+            {view?.state && <strong>{view.state} &middot; </strong>}Your gym&apos;s subscription or
+            workspace status requires Owner attention. Contact your Gym Owner or check access again after activation.
           </p>
           <div className={ui.edgeFallbackActions}>
-            <a href="/login" className={ui.primaryAction}>
-              Open workspace
-            </a>
+            <button type="button" className={ui.primaryAction} onClick={() => void revalidate()}>
+              Check access again
+            </button>
             <button type="button" className={ui.secondaryAction} onClick={() => void logout()}>
               Sign out / switch account
             </button>
@@ -352,7 +381,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             className="hidden rounded-lg p-1.5 text-[var(--dash-text-muted)] hover:bg-[var(--dash-surface-hover)] hover:text-[var(--dash-text)] lg:inline-flex"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
           </button>
           <button
             type="button"
@@ -364,7 +397,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Dashboard navigation">
+        <nav
+          className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+          aria-label="Dashboard navigation"
+        >
           {navItems
             .filter((item) => item.visible)
             .map((item) => {
@@ -551,13 +587,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               >
                 Retry
               </button>
-            </div>
-          )}
-
-          {view?.readOnly && (
-            <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-[var(--dash-amber)]">
-              Workspace is currently in <strong>read-only mode</strong> ({view.state}). Renew your
-              ExGYM subscription to re-enable writes.
             </div>
           )}
 

@@ -245,10 +245,7 @@ describe('Milestone 5: Live SaaS Payment Gateway Port & Razorpay/Cashfree Webhoo
       process.cwd(),
       'packages/database/phase4/0009_gateway_billing_definer.sql'
     );
-    const journalPath = path.resolve(
-      process.cwd(),
-      'packages/database/phase4/meta/_journal.json'
-    );
+    const journalPath = path.resolve(process.cwd(), 'packages/database/phase4/meta/_journal.json');
     const sql = fs.readFileSync(sqlPath, 'utf8');
     const journal = JSON.parse(fs.readFileSync(journalPath, 'utf8')) as {
       entries: Array<{ tag: string }>;
@@ -261,51 +258,99 @@ describe('Milestone 5: Live SaaS Payment Gateway Port & Razorpay/Cashfree Webhoo
     expect(sql).toContain('UPDATE public.saas_subscriptions');
     expect(sql).toContain('UPDATE public.tenants');
 
-    const executed: Array<{ sql: string; values?: unknown[] }> = [];
-    const fakePool = {
-      connect: async () => ({
-        query: async (q: string, values?: unknown[]) => {
-          executed.push({ sql: q, values });
-          if (q.includes('public.phase4_apply_gateway_payment')) {
-            const isReplay = executed.filter((e) => e.sql.includes('phase4_apply_gateway_payment')).length > 1;
-            return {
-              rows: [{ duplicate: isReplay, period_id: '00000000-0000-4000-8000-000000000099' }]
-            };
-          }
-          return { rows: [] };
-        },
-        release: () => undefined
-      })
-    };
-
-    const port = createGatewayBillingPort(fakePool as never);
-    const first = await port.applyCapturedPayment({
-      provider: 'razorpay',
-      providerEventId: 'evt_1',
-      tenantId: '00000000-0000-4000-8000-000000000001',
-      subscriptionId: '00000000-0000-4000-8000-000000000002',
-      planVersionId: '00000000-0000-4000-8000-000000000003',
-      targetCycle: '2027-01',
-      amountPaise: '49900'
-    });
-    expect(first).toEqual({
+    const forward = fs.readFileSync(
+      'packages/database/phase4/0010_invite_and_checkout.sql',
+      'utf8'
+    );
+    expect(forward).toContain('REVOKE EXECUTE ON FUNCTION public.phase4_apply_gateway_payment');
+    expect(forward).toContain('WHERE receipt=key AND amount=paid');
+    expect(forward).toContain('price_paise=p_amount_paise');
+    const seen = new Set<string>();
+    const port = createGatewayBillingPort({
+      async query(statement: string, values: string[]) {
+        expect(statement).toContain('public.phase4_settle_order');
+        expect(values.slice(0, 2)).toEqual(['razorpay:order_1', '49900']);
+        const duplicate = seen.has(values[2]!);
+        seen.add(values[2]!);
+        return { rows: [{ duplicate, period_id: 'period-1' }] };
+      }
+    } as never);
+    expect(await port.settleOrder('razorpay', 'order_1', '49900')).toEqual({
       duplicate: false,
-      periodId: '00000000-0000-4000-8000-000000000099'
+      periodId: 'period-1'
     });
-
-    const replay = await port.applyCapturedPayment({
-      provider: 'razorpay',
-      providerEventId: 'evt_1',
-      tenantId: '00000000-0000-4000-8000-000000000001',
-      subscriptionId: '00000000-0000-4000-8000-000000000002',
-      planVersionId: '00000000-0000-4000-8000-000000000003',
-      targetCycle: '2027-01',
-      amountPaise: '49900'
-    });
-    expect(replay).toEqual({
+    expect(await port.settleOrder('razorpay', 'order_1', '49900')).toEqual({
       duplicate: true,
-      periodId: '00000000-0000-4000-8000-000000000099'
+      periodId: 'period-1'
     });
-    expect(executed.some((e) => e.sql.includes('INSERT INTO public.saas_payments'))).toBe(false);
+  });
+
+  it('rejects staff, mismatched tenants and altered prices before binding an owner order', async () => {
+    let role = 'STAFF';
+    const quote = {
+      tenantId: 'tenant-a',
+      subscriptionId: 'sub-a',
+      planVersionId: 'version-a',
+      planCode: 'basic',
+      targetCycle: 'initial',
+      amountPaise: '49900'
+    };
+    const bound: string[] = [];
+    const router = createBillingRouter({
+      origin: 'https://app.example.test',
+      identity: {
+        verifyCsrf: () => true,
+        who: async () => ({ role, tenant_id: 'tenant-a' })
+      } as unknown as IdentityService,
+      quote: async () => quote,
+      bindOrder: async (_access, order, cycle) => {
+        bound.push(order.checkoutId, cycle);
+      },
+      gateway: {
+        provider: 'razorpay',
+        verifyWebhookSignature: () => null,
+        async createCheckout(input) {
+          expect(input).toMatchObject({ ...quote, tenantId: 'tenant-a', subscriptionId: 'sub-a' });
+          return {
+            provider: 'razorpay',
+            checkoutId: 'order-a',
+            checkoutUrl: 'https://example.invalid',
+            amountPaise: input.amountPaise,
+            currency: 'INR'
+          };
+        }
+      },
+      onPaymentCaptured: async () => ({ duplicate: false })
+    });
+    await withServer(router, async (base) => {
+      const checkout = async (amountPaise = '49900') =>
+        (
+          await fetch(base + '/api/v1/billing/checkout', {
+            method: 'POST',
+            headers: {
+              origin: 'https://app.example.test',
+              'x-exgym-request': '1',
+              'content-type': 'application/json',
+              cookie: '__Host-gym=access; __Host-gym-refresh=refresh',
+              'x-csrf-token': 'csrf'
+            },
+            body: JSON.stringify({
+              planCode: 'basic',
+              amountPaise,
+              tenantId: 'tenant-b',
+              subscriptionId: 'sub-b'
+            })
+          })
+        ).status;
+      expect(await checkout()).toBe(403);
+      role = 'OWNER';
+      quote.tenantId = 'tenant-b';
+      expect(await checkout()).toBe(409);
+      quote.tenantId = 'tenant-a';
+      expect(await checkout('1')).toBe(409);
+      expect(bound).toEqual([]);
+      expect(await checkout()).toBe(201);
+      expect(bound).toEqual(['order-a', 'initial']);
+    });
   });
 });

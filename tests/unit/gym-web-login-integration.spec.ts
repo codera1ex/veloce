@@ -41,7 +41,7 @@ describe('apps/gym-web Authentication & Login Integration', () => {
     expect(loginSource).toContain('Too many attempts. Please wait before retrying.');
     expect(loginSource).toContain('Sign-in could not be verified. Try again.');
     expect(loginSource).toContain("router.replace(nextPath ?? '/dashboard')");
-    expect(loginSource).toContain('needsPlan ? (\n            <ApprovedOffer />');
+    expect(loginSource).toMatch(/needsPlan \? \(\s*<ApprovedOffer \/>/);
 
     // 2. Recovery, reset-password, and ?activate=<token> wiring
     expect(loginSource).toContain('href="/reset-password"');
@@ -50,7 +50,16 @@ describe('apps/gym-web Authentication & Login Integration', () => {
     expect(registerSource).toContain("new URLSearchParams(window.location.search).get('activate')");
 
     // 3. Dashboard unauthenticated redirect & CSRF-protected logout
-    expect(dashboardShellSource).toContain('if (!checking && !unavailable && !signedIn)');
+    expect(dashboardShellSource).toContain('if (!checking && !unavailable && (!signedIn || needsPlan))');
+    expect(dashboardShellSource).toContain('if (!operations || view?.readOnly)');
+    const context = fs.readFileSync('apps/gym-web/src/app/dashboard/dashboard-context.tsx', 'utf8');
+    expect(context).toContain('signedIn && operations && !needsPlan');
+    expect(context).toContain('request === generation.current');
+    const staff = fs.readFileSync('apps/gym-web/src/app/dashboard/staff-section.tsx', 'utf8');
+    expect(staff.indexOf('if (!res.code || !res.staffId || !res.requestRef)')).toBeGreaterThan(0);
+    expect(staff.indexOf('if (!res.code || !res.staffId || !res.requestRef)')).toBeLessThan(
+      staff.indexOf('staff/${res.staffId}/permissions')
+    );
     expect(dashboardShellSource).toContain("router.replace(`/login?next=${encodeURIComponent(target)}`)");
     expect(sessionSource).toContain('/api/v1/auth/logout');
     expect(sessionSource).toContain('__Host-gym-csrf');

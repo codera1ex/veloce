@@ -167,7 +167,7 @@ type Issue = (
 ) => Promise<void>;
 
 /** Each bootstrap gets its own intent binding and post-commit delivery closure. */
-export function createOnboardingPersistence(pool: Pool, contact?: Readonly<{phone:string;address:string}>) {
+export function createOnboardingPersistence(pool: Pool, contact?: Readonly<{phone:string;address:string}>, gymSuffix?: string) {
   return {
     async deliveryComplete(ref: string) {
       return scoped(pool, async (client) => {
@@ -270,7 +270,8 @@ export function createOnboardingPersistence(pool: Pool, contact?: Readonly<{phon
         async createTenantAndAliases(client, i) {
           const id = intent.tenant_id;
           const privateSchema = await client.query("SELECT to_regnamespace('gym_private') IS NOT NULL AS enabled");
-          const code = 'wf-' + (privateSchema.rows[0]?.enabled
+          const publicSuffix = i.kind === 'SELF_SIGNUP' && i.ownerEmail ? gymSuffix : undefined;
+          const code = 'wf-' + (publicSuffix || privateSchema.rows[0]?.enabled
             ? createHash('sha256').update(id).digest('hex').slice(0,21)
             : id.replaceAll('-', ''));
           await client.query(
@@ -281,7 +282,7 @@ export function createOnboardingPersistence(pool: Pool, contact?: Readonly<{phon
             `
             INSERT INTO public.tenant_login_aliases(tenant_id,alias_type,display_alias,canonical_alias,status,generation)
             VALUES($1,'CODE',$2,$2,'CURRENT',1),($1,'DOMAIN',$3,$3,'CURRENT',1)`,
-            [id, code, code + '.example.invalid']
+            [id, code, code + '.' + (publicSuffix ?? 'example.invalid')]
           );
           return id;
         },

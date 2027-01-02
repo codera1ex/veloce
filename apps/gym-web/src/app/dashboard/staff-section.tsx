@@ -132,6 +132,10 @@ export function StaffSection({ view, onRefresh }: StaffSectionProps) {
       const res = await gymApi<{ staffId?: string; requestRef?: string; code?: string }>('staff', {
         username
       });
+      if (!res.code || !res.staffId || !res.requestRef) {
+        setError('This username is already pending setup. Use the existing setup code or request a replacement.');
+        return;
+      }
       let permWarning = false;
       if (res.staffId && newKeys.length > 0) {
         try {

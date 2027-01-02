@@ -3,14 +3,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import {
-  createOnboardingRouter,
-  type IdentityService
-} from '@gym-erp/server/gym';
-import {
-  createPlatformRouter,
-  canonicalGymSelector
-} from '@gym-erp/server/platform';
+import { createOnboardingRouter, type IdentityService } from '@gym-erp/server/gym';
+import { createPlatformRouter, canonicalGymSelector } from '@gym-erp/server/platform';
 
 const requireFromServer = createRequire(
   path.resolve(process.cwd(), 'packages/server/package.json')
@@ -59,7 +53,11 @@ describe('Milestone 2A: Lead-to-Tenant Provisioning Bridge', () => {
         if (existing) {
           return { ...existing, duplicate: true };
         }
-        const rec = { id: `row-${leads.size + 1}`, leadId: input.leadId, status: 'pending_verification' };
+        const rec = {
+          id: `row-${leads.size + 1}`,
+          leadId: input.leadId,
+          status: 'pending_verification'
+        };
         leads.set(input.leadId, rec);
         return { ...rec, duplicate: false };
       }
@@ -252,10 +250,7 @@ describe('Milestone 2A: Lead-to-Tenant Provisioning Bridge', () => {
       process.cwd(),
       'packages/database/phase4/0008_onboarding_leads.sql'
     );
-    const journalPath = path.resolve(
-      process.cwd(),
-      'packages/database/phase4/meta/_journal.json'
-    );
+    const journalPath = path.resolve(process.cwd(), 'packages/database/phase4/meta/_journal.json');
     const sql = fs.readFileSync(sqlPath, 'utf8');
     const journal = JSON.parse(fs.readFileSync(journalPath, 'utf8')) as {
       entries: Array<{ tag: string }>;
@@ -269,5 +264,21 @@ describe('Milestone 2A: Lead-to-Tenant Provisioning Bridge', () => {
     expect(sql).toContain("'NO_PLAN'");
     expect(sql).toContain("'PENDING_SETUP'");
     expect(sql).toContain("'ADMIN_INVITE'");
+  });
+  it('uses the canonical login and activation schema for admin invites', () => {
+    const sql = fs.readFileSync('packages/database/phase4/0010_invite_and_checkout.sql', 'utf8');
+    for (const table of [
+      'wf01_intents',
+      'tenant_login_aliases',
+      'wf01_activations',
+      'onboarding_receipts'
+    ]) {
+      expect(sql).toContain('INSERT INTO public.' + table);
+    }
+    expect(sql).toContain("v_tenant_id,'DOMAIN',p_domain,p_domain,'CURRENT',1");
+    expect(sql).toContain("v_tenant_id,'CODE',p_gym_code,p_gym_code,'CURRENT',1");
+    expect(sql).toContain("'OWNER_INITIAL_ACTIVATION',p_token_digest");
+    expect(sql).toContain('v_actor := public.phase4_current_actor()');
+    expect(sql).not.toMatch(/public\.(gym_aliases|owner_activation)\b/);
   });
 });

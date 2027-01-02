@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { reviewedBillingEvidence } from './billing-evidence.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   assertPhase3RuntimeDisabled,
@@ -88,8 +90,22 @@ async function main(): Promise<void> {
         }
       : undefined;
 
+  let billingPool: ReturnType<typeof createBoundedPool> | undefined;
   let platform: PlatformHttpOptions | undefined;
   if (platformConfig.enabled && settings && identityService) {
+    const evidencePath = process.env.PHASE4_BILLING_EVIDENCE_FILE;
+    const billingPassword = process.env.APP_PLATFORM_SVC_PASSWORD;
+    if (billingPassword && evidencePath) {
+      const uri = new URL(databaseUrl);
+      uri.username = 'app_platform_svc';
+      uri.password = billingPassword;
+      billingPool = createBoundedPool({ connectionString: uri.toString(), max: 3 });
+    }
+    async function manualBilling(digest: string) {
+      if (!billingPool || !evidencePath) throw Error('Verified terms required');
+      const evidence = reviewedBillingEvidence(JSON.parse(await readFile(evidencePath, 'utf8')));
+      return new PlatformBilling(createBillingStore(billingPool, digest, evidence));
+    }
     const hashInput = (value: unknown) =>
       createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -104,22 +120,24 @@ async function main(): Promise<void> {
         ),
       readGym: (digest, tenantId, correlationId) =>
         new PlatformAdminReads(createAdminReadPort(pool, digest)).readGym(tenantId, correlationId),
-      appendPeriod: (digest, tenantId, input) => {
+      appendPeriod: async (digest, tenantId, input) => {
+        if (input.source !== 'MANUAL_PILOT' && input.source !== 'OFFLINE_RECEIPT')
+          throw Error('Invalid period source');
         const effectKey = typeof input.effectKey === 'string' ? input.effectKey : randomUUID();
-        return new PlatformBilling(createBillingStore(pool, digest)).appendManualPeriod({
+        return (await manualBilling(digest)).appendManualPeriod({
           effectKey,
           fingerprint: hashInput({ tenantId, ...input }),
           tenantId,
           subscriptionId: String(input.subscriptionId ?? ''),
           planVersionId: String(input.planVersionId ?? ''),
           targetCycle: String(input.targetCycle ?? ''),
-          source: input.source === 'OFFLINE_RECEIPT' ? 'OFFLINE_RECEIPT' : 'MANUAL_PILOT',
+          source: input.source,
           paymentId: typeof input.paymentId === 'string' ? input.paymentId : null
         });
       },
-      recordOfflinePayment: (digest, tenantId, input) => {
+      recordOfflinePayment: async (digest, tenantId, input) => {
         const requestKey = typeof input.requestKey === 'string' ? input.requestKey : randomUUID();
-        return new PlatformBilling(createBillingStore(pool, digest)).recordOffline({
+        return (await manualBilling(digest)).recordOffline({
           requestKey,
           fingerprint: hashInput({ tenantId, ...input }),
           tenantId,
@@ -191,7 +209,8 @@ async function main(): Promise<void> {
       listLeads: (digest, status) =>
         createPlatformLeadStore(pool, digest).listLeads(status as OnboardingLeadStatus | undefined),
       provisionLead: async (digest, leadId, input) => {
-        const suffix = process.env.PHASE2_GYM_SUFFIX?.trim() || 'fiitmantra.in';
+        const suffix = process.env.PHASE2_GYM_SUFFIX?.trim();
+        if (!suffix) throw Error('Gym suffix unavailable');
         const rawCode = String(input.gymCode ?? input.gym_code ?? '').trim();
         const rawDomain = String(input.domainSuggestion ?? input.domain_suggestion ?? '').trim();
         const ownerEmail = String(input.ownerEmail ?? input.owner_email ?? '')
@@ -202,7 +221,8 @@ async function main(): Promise<void> {
         if (!gymCode || gymCode.includes('.')) {
           throw new Error('Invalid gym_code');
         }
-        let domain: string | null = null;
+        let domain = canonicalGymSelector(`${gymCode}.${suffix}`, suffix);
+        if (!domain) throw Error('Invalid domain_suggestion');
         if (rawDomain) {
           const normalizedDomain = canonicalGymSelector(
             rawDomain.includes('.') ? rawDomain : `${rawDomain}.${suffix}`,
@@ -213,21 +233,29 @@ async function main(): Promise<void> {
           }
           domain = normalizedDomain;
         }
-        if (!ownerEmail || ownerEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
+        if (
+          !ownerEmail ||
+          ownerEmail.length > 254 ||
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)
+        ) {
           throw new Error('Invalid ownerEmail');
         }
 
         const token = randomBytes(32).toString('base64url');
         const workforceKeyHex = process.env.PHASE2_WORKFORCE_KEY;
-        const tokenDigest =
-          workforceKeyHex && /^[0-9a-f]{64}$/i.test(workforceKeyHex)
-            ? digestOpaque(
-                Buffer.from(workforceKeyHex, 'hex'),
-                'gym_workforce',
-                'owner-initial-activation',
-                token
-              )
-            : createHash('sha256').update(token).digest('hex');
+        if (
+          !workforceKeyHex ||
+          !/^[0-9a-f]{64}$/.test(workforceKeyHex) ||
+          /^0+$/.test(workforceKeyHex)
+        ) {
+          throw Error('Activation signing unavailable');
+        }
+        const tokenDigest = digestOpaque(
+          Buffer.from(workforceKeyHex, 'hex'),
+          'gym_workforce',
+          'owner-initial-activation',
+          token
+        );
 
         const res = await createPlatformLeadStore(pool, digest).provisionLead({
           leadId,
@@ -270,6 +298,7 @@ async function main(): Promise<void> {
     closeResources: async () => {
       if (sweep) clearInterval(sweep);
       await sweepWork;
+      await billingPool?.end();
       await pool.end();
     }
   });

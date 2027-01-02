@@ -337,7 +337,10 @@ export function createBillingStore(pool: Pool, ref: string, evidence?: BillingEv
         const { tenant, sub } = await lock(c, { tenantId, subscriptionId });
         const periods = await new Phase4LedgerRows(c).readPeriodHistory(tenantId, subscriptionId);
         const review = await new Phase4FinancialReviewRows(c).read(tenantId, requestKey, actor);
-        await audit(c, actor, tenantId, 'EVT-014', { endpoint: 'API-013', correlationId: randomUUID() });
+        await audit(c, actor, tenantId, 'EVT-014', {
+          endpoint: 'API-013',
+          correlationId: randomUUID()
+        });
         return {
           subscriptionId,
           administrativeState: tenant.admin_status,
@@ -391,55 +394,42 @@ export function createBillingStore(pool: Pool, ref: string, evidence?: BillingEv
 
 export function createGatewayBillingPort(pool: Pool) {
   return {
-    async applyCapturedPayment(input: {
-      provider: string;
-      providerEventId: string;
-      tenantId: string;
-      subscriptionId: string;
-      planVersionId: string;
-      targetCycle: string;
-      amountPaise: string;
-    }): Promise<{ duplicate: boolean; periodId?: string }> {
-      const receiptRef = `${input.provider}:${input.providerEventId}`;
-      const fingerprint = createHash('sha256').update(receiptRef).digest('hex');
-      const effectKey = `${fingerprint.slice(0, 8)}-${fingerprint.slice(8, 12)}-${fingerprint.slice(12, 16)}-${fingerprint.slice(16, 20)}-${fingerprint.slice(20, 32)}`;
-
-      const client = await pool.connect();
-      let discard = false;
-      try {
-        await client.query('BEGIN');
-        const res = await client.query<{ duplicate: boolean; period_id: string }>(
-          `SELECT duplicate, period_id
-           FROM public.phase4_apply_gateway_payment(
-             $1::uuid, $2::uuid, $3::uuid, $4::text,
-             $5::bigint, $6::text, $7::uuid, $8::text
-           )`,
-          [
-            input.tenantId,
-            input.subscriptionId,
-            input.planVersionId,
-            input.targetCycle,
-            input.amountPaise,
-            receiptRef,
-            effectKey,
-            fingerprint
-          ]
-        );
-        await client.query('COMMIT');
-        discard = false;
-        const row = res.rows[0];
-        if (!row) throw new Error('Gateway billing persistence unavailable');
-        return { duplicate: row.duplicate, periodId: row.period_id };
-      } catch (err) {
-        try {
-          await client.query('ROLLBACK');
-        } catch {
-          discard = true;
-        }
-        throw err;
-      } finally {
-        client.release(discard);
-      }
+    async quote(ref: string) {
+      const q = await pool.query<{
+        tenantId: string;
+        subscriptionId: string;
+        planVersionId: string;
+        planCode: string;
+        amountPaise: string;
+        targetCycle: string;
+      }>('SELECT * FROM public.phase4_checkout_quote($1)', [ref]);
+      return q.rows[0] ?? null;
+    },
+    async bindOrder(
+      ref: string,
+      order: { provider: string; checkoutId: string; amountPaise: string },
+      cycle: string,
+      actor: string
+    ) {
+      await pool.query('SELECT public.phase4_bind_order($1,$2,$3,$4,$5,$6)', [
+        ref,
+        order.provider,
+        order.checkoutId,
+        order.amountPaise,
+        cycle,
+        actor
+      ]);
+    },
+    async settleOrder(provider: string, orderId: string, amountPaise: string) {
+      const receipt = provider + ':' + orderId;
+      const fingerprint = createHash('sha256').update(receipt).digest('hex');
+      const result = await pool.query<{ duplicate: boolean; period_id: string }>(
+        'SELECT * FROM public.phase4_settle_order($1,$2,$3)',
+        [receipt, amountPaise, fingerprint]
+      );
+      const row = result.rows[0];
+      if (!row) throw Error('Unknown gateway order');
+      return { duplicate: row.duplicate, periodId: row.period_id };
     }
   };
 }
