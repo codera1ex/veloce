@@ -13,12 +13,14 @@ import { createStructuredLogger, resolveCorrelationId } from './logger.js';
 import { attachGracefulShutdown } from './lifecycle.js';
 import { createIdentityRouter, type IdentityHttpOptions } from './identity-http.js';
 import { createOnboardingRouter, type OnboardingHttpOptions } from './onboarding-http.js';
+import { createBillingRouter, type BillingHttpOptions } from './saas-gateway.js';
 import { SyntheticSaasCatalogController } from './saas-catalog.js';
 export { createIdentityRouter, type IdentityHttpOptions } from './identity-http.js';
 export { IdentityService } from './identity-auth.js';
 export { readIdentityConfig } from './identity-config.js';
 export { createRecoveryHttpPort } from './identity-recovery-service.js';
 export { resolveClientIp } from './proxy-ip.js';
+export * from './saas-gateway.js';
 
 export { HealthController, ReadinessControllerState, HEALTH_PROBE_PORT, READINESS_STATE };
 export type { HealthProbePort };
@@ -33,6 +35,7 @@ export interface GymBootstrapConfig {
   closeResources: () => Promise<void>;
   identity?: IdentityHttpOptions;
   onboarding?: OnboardingHttpOptions;
+  billing?: BillingHttpOptions;
   syntheticCatalogEnabled?: boolean;
 }
 
@@ -96,6 +99,7 @@ export async function bootstrapGymServer(config: GymBootstrapConfig): Promise<Ru
 
   if (config.identity) app.use(createIdentityRouter('gym', config.identity));
   if (config.onboarding) app.use(createOnboardingRouter(config.onboarding));
+  if (config.billing) app.use(createBillingRouter(config.billing));
   readinessState.markConfigValid();
   await app.listen(config.port, config.host ?? '127.0.0.1');
   logger.info({ port: config.port, host: config.host ?? '127.0.0.1' }, 'api_listening');

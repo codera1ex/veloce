@@ -154,7 +154,7 @@ export { Phase4FinancialReviewRows } from './phase4-financial-reviews.js';
 export { Phase4PlatformReadRows } from './phase4-platform-read.js';
 export { createPlatformStore } from './platform-store.js';
 export { createPlanStore } from './platform-plans.js';
-export { createBillingStore, type BillingEvidence } from './platform-billing.js';
+export { createBillingStore, createGatewayBillingPort, type BillingEvidence } from './platform-billing.js';
 export {
   createRestrictionPort,
   createDeletionStore,

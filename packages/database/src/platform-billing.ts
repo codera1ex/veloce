@@ -1,6 +1,6 @@
 import { Phase4FinancialReviewRows } from './phase4-financial-reviews.js';
 import type { Pool, PoolClient } from 'pg';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Phase4LedgerRows } from './phase4-ledger-rows.js';
 import { authorized, lockBilling } from './platform-store.js';
 import { audit } from './platform-plans.js';
@@ -385,6 +385,101 @@ export function createBillingStore(pool: Pool, ref: string, evidence?: BillingEv
         });
         return { consistent, receipts: rows.rows };
       });
+    }
+  };
+}
+
+export function createGatewayBillingPort(pool: Pool) {
+  return {
+    async applyCapturedPayment(input: {
+      provider: string;
+      providerEventId: string;
+      tenantId: string;
+      subscriptionId: string;
+      planVersionId: string;
+      targetCycle: string;
+      amountPaise: string;
+    }): Promise<{ duplicate: boolean; periodId?: string }> {
+      const receiptRef = `${input.provider}:${input.providerEventId}`;
+      const effectKey = createHash('sha256').update(receiptRef).digest('hex');
+
+      const client = await pool.connect();
+      let discard = false;
+      try {
+        await client.query('BEGIN');
+        await client.query("SELECT set_config('app.current_tenant_id',$1::uuid::text,true)", [
+          input.tenantId
+        ]);
+        await lockBilling(client, input.subscriptionId);
+
+        const existing = await client.query<{ id: string }>(
+          `SELECT id FROM public.saas_subscription_periods
+           WHERE tenant_id = $1 AND subscription_id = $2 AND effect_key = $3
+           LIMIT 1`,
+          [input.tenantId, input.subscriptionId, effectKey]
+        );
+        if (existing.rows[0]) {
+          await client.query('COMMIT');
+          discard = false;
+          return { duplicate: true, periodId: existing.rows[0].id };
+        }
+
+        const ledger = new Phase4LedgerRows(client);
+        const paymentId = randomUUID();
+        await ledger.recordOffline({
+          id: paymentId,
+          actorId: input.tenantId,
+          requestKey: effectKey,
+          fingerprint: effectKey,
+          tenantId: input.tenantId,
+          subscriptionId: input.subscriptionId,
+          planVersionId: input.planVersionId,
+          targetCycle: input.targetCycle,
+          receiptRef,
+          amountPaise: input.amountPaise
+        });
+
+        const subRow = (
+          await client.query<{ current_period_end: Date | null }>(
+            'SELECT current_period_end FROM public.saas_subscriptions WHERE tenant_id=$1 AND id=$2 FOR UPDATE',
+            [input.tenantId, input.subscriptionId]
+          )
+        ).rows[0];
+        const baseMs = subRow?.current_period_end
+          ? Math.max(Date.now(), new Date(subRow.current_period_end).getTime())
+          : Date.now();
+        const startsAt = new Date(baseMs).toISOString();
+        const endsAt = new Date(baseMs + 30 * 86_400_000).toISOString();
+        const periodId = randomUUID();
+
+        await ledger.appendPeriod({
+          id: periodId,
+          actorId: input.tenantId,
+          effectKey,
+          fingerprint: effectKey,
+          tenantId: input.tenantId,
+          subscriptionId: input.subscriptionId,
+          planVersionId: input.planVersionId,
+          targetCycle: input.targetCycle,
+          source: 'OFFLINE_RECEIPT',
+          paymentId,
+          startsAt,
+          endsAt
+        });
+
+        await client.query('COMMIT');
+        discard = false;
+        return { duplicate: false, periodId };
+      } catch (err) {
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          discard = true;
+        }
+        throw err;
+      } finally {
+        client.release(discard);
+      }
     }
   };
 }

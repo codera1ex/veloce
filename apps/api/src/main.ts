@@ -16,6 +16,9 @@ import {
   readMailboxDelivery,
   privateSelection,
   getSyntheticSaasCatalog,
+  readPhase7GatewayConfig,
+  createSaasGatewayAdapter,
+  type BillingHttpOptions,
   type OnboardingHttpOptions
 } from '@gym-erp/server/gym';
 import {
@@ -38,13 +41,15 @@ import {
   OwnerMailDispatcher,
   readOwnerMailKey,
   createOnboardingPersistence,
-  createLeadIngestStore
+  createLeadIngestStore,
+  createGatewayBillingPort
 } from '@gym-erp/database';
 
 async function main(): Promise<void> {
   assertPhase3RuntimeDisabled(process.env);
   const onboardingConfig = readPhase3OnboardingConfig(process.env);
   const liveGymOps = readLiveGymOperationsConfig(process.env);
+  const gatewayConfig = readPhase7GatewayConfig(process.env);
   const staging = readPrivateGymMode(process.env);
   const port = readPositiveInt(process.env.API_PORT, 4002);
   if (port > 65535) throw new Error('Invalid port');
@@ -281,6 +286,37 @@ async function main(): Promise<void> {
     };
   }
 
+  let billing: BillingHttpOptions | undefined;
+  if (gatewayConfig.enabled && settings && identityService) {
+    const gateway = createSaasGatewayAdapter(gatewayConfig);
+    const gatewayBilling = createGatewayBillingPort(pool);
+    billing = {
+      origin: origins.gymWebOrigin,
+      identity: identityService,
+      gateway,
+      onPaymentCaptured: async (event) => {
+        if (
+          !event.tenantId ||
+          !event.subscriptionId ||
+          !event.planVersionId ||
+          !event.targetCycle ||
+          !event.amountPaise
+        ) {
+          throw new Error('Incomplete gateway settlement metadata');
+        }
+        return gatewayBilling.applyCapturedPayment({
+          provider: event.provider,
+          providerEventId: event.providerEventId,
+          tenantId: event.tenantId,
+          subscriptionId: event.subscriptionId,
+          planVersionId: event.planVersionId,
+          targetCycle: event.targetCycle,
+          amountPaise: event.amountPaise
+        });
+      }
+    };
+  }
+
   let dispatchHandle: ReturnType<OwnerMailDispatcher['start']> | undefined;
   let sweep: NodeJS.Timeout | undefined;
   let sweepWork: Promise<void> | undefined;
@@ -294,6 +330,7 @@ async function main(): Promise<void> {
     allowedOrigin: origins.gymWebOrigin,
     identity: maintenance ? undefined : identity,
     onboarding: maintenance ? undefined : onboarding,
+    billing: maintenance ? undefined : billing,
     syntheticCatalogEnabled: !maintenance && syntheticCatalog === 'true',
     probePort: {
       isDatabaseReady: async () => !maintenance && checkDatabaseReadiness(pool, 'app_runtime'),
