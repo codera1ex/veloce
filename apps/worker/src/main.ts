@@ -154,6 +154,15 @@ export function createNotificationOutboxPort(
   checkEligibility(tenantId: string, memberId: string): Promise<{ eligible: boolean; reason: string }>;
 } {
   const claimedCache = new Map<string, OutboxJobRecord>();
+  const finalizedOutcome = new Map<string, boolean>();
+  let lastProducerRunAtMs = 0;
+
+  async function enqueueExpiryReminders(): Promise<number> {
+    const res = await pool.query<{ enqueued: number }>(
+      'SELECT public.phase6_enqueue_expiry_reminders() AS enqueued'
+    );
+    return res.rows[0]?.enqueued ?? 0;
+  }
 
   async function mutateOutboxLease(jobId: string, sql: string, values: unknown[]): Promise<boolean> {
     const client = await pool.connect();
@@ -283,7 +292,13 @@ export function createNotificationOutboxPort(
       }
     },
     claimOutboxJob,
+    enqueueExpiryReminders,
     async claimNextJob(workerId: string, leaseTtlMs: number) {
+      const now = Date.now();
+      if (now - lastProducerRunAtMs >= 60_000) {
+        lastProducerRunAtMs = now;
+        await enqueueExpiryReminders().catch(() => 0);
+      }
       const rec = await claimOutboxJob(workerId, leaseTtlMs);
       if (!rec) return null;
       return {
@@ -306,24 +321,34 @@ export function createNotificationOutboxPort(
       );
     },
     async completeJob(jobId: string, workerId: string, leaseFence: number) {
+      const outcomeKey = `${jobId}:${leaseFence}`;
+      if (finalizedOutcome.has(outcomeKey)) {
+        const accepted = finalizedOutcome.get(outcomeKey) === true;
+        finalizedOutcome.delete(outcomeKey);
+        return accepted;
+      }
       claimedCache.delete(jobId);
-      return mutateOutboxLease(
+      const ok = await mutateOutboxLease(
         jobId,
         `UPDATE public.notification_outbox
          SET status = 'SENT', lease_owner = NULL, lease_expires_at = NULL, updated_at = clock_timestamp()
          WHERE id = $1 AND status = 'LEASED' AND lease_owner = $2 AND lease_fence = $3 AND lease_expires_at > clock_timestamp()`,
         [jobId, workerId, leaseFence]
       );
+      finalizedOutcome.set(outcomeKey, ok);
+      return ok;
     },
     async suppressJob(jobId: string, workerId: string, leaseFence: number, reason: string) {
       claimedCache.delete(jobId);
-      return mutateOutboxLease(
+      const ok = await mutateOutboxLease(
         jobId,
         `UPDATE public.notification_outbox
          SET status = 'SUPPRESSED', lease_owner = NULL, lease_expires_at = NULL, last_error = $4, updated_at = clock_timestamp()
          WHERE id = $1 AND status = 'LEASED' AND lease_owner = $2 AND lease_fence = $3 AND lease_expires_at > clock_timestamp()`,
         [jobId, workerId, leaseFence, reason]
       );
+      finalizedOutcome.set(`${jobId}:${leaseFence}`, ok);
+      return ok;
     },
     async failOutboxJob(
       jobId: string,
@@ -333,7 +358,7 @@ export function createNotificationOutboxPort(
       backoffSeconds: number
     ) {
       claimedCache.delete(jobId);
-      return mutateOutboxLease(
+      const ok = await mutateOutboxLease(
         jobId,
         `UPDATE public.notification_outbox
          SET status = CASE WHEN attempts >= max_attempts THEN 'DEAD_LETTER' ELSE 'PENDING' END,
@@ -345,6 +370,8 @@ export function createNotificationOutboxPort(
          WHERE id = $1 AND status = 'LEASED' AND lease_owner = $2 AND lease_fence = $3 AND lease_expires_at > clock_timestamp()`,
         [jobId, workerId, leaseFence, errorMessage, String(backoffSeconds)]
       );
+      finalizedOutcome.set(`${jobId}:${leaseFence}`, ok);
+      return ok;
     },
     async failJobForRetry(jobId: string, workerId: string, leaseFence: number, errorMessage: string) {
       claimedCache.delete(jobId);
@@ -373,6 +400,7 @@ export function createNotificationOutboxPort(
     }
   } as WorkerJobLeasePort & {
     claimOutboxJob(workerId: string, leaseTtlMs: number): Promise<OutboxJobRecord | null>;
+    enqueueExpiryReminders(): Promise<number>;
     suppressJob(jobId: string, workerId: string, leaseFence: number, reason: string): Promise<boolean>;
     failOutboxJob(
       jobId: string,

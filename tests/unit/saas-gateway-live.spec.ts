@@ -1,7 +1,9 @@
+import fs from 'node:fs';
 import { createHmac } from 'node:crypto';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { createGatewayBillingPort } from '@gym-erp/database';
 import {
   CashfreeSaasAdapter,
   createBillingRouter,
@@ -236,5 +238,74 @@ describe('Milestone 5: Live SaaS Payment Gateway Port & Razorpay/Cashfree Webhoo
       amountPaise: '49900'
     });
     expect(receiptRes).toEqual({ id: 'pay-manual-1', grantCreated: false });
+  });
+
+  it('registers 0009_gateway_billing_definer in phase4 journal and routes createGatewayBillingPort through SECURITY DEFINER', async () => {
+    const sqlPath = path.resolve(
+      process.cwd(),
+      'packages/database/phase4/0009_gateway_billing_definer.sql'
+    );
+    const journalPath = path.resolve(
+      process.cwd(),
+      'packages/database/phase4/meta/_journal.json'
+    );
+    const sql = fs.readFileSync(sqlPath, 'utf8');
+    const journal = JSON.parse(fs.readFileSync(journalPath, 'utf8')) as {
+      entries: Array<{ tag: string }>;
+    };
+
+    expect(journal.entries.some((e) => e.tag === '0009_gateway_billing_definer')).toBe(true);
+    expect(sql).toContain('SECURITY DEFINER SET search_path = pg_catalog');
+    expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.phase4_apply_gateway_payment');
+    expect(sql).toContain('TO app_runtime');
+    expect(sql).toContain('UPDATE public.saas_subscriptions');
+    expect(sql).toContain('UPDATE public.tenants');
+
+    const executed: Array<{ sql: string; values?: unknown[] }> = [];
+    const fakePool = {
+      connect: async () => ({
+        query: async (q: string, values?: unknown[]) => {
+          executed.push({ sql: q, values });
+          if (q.includes('public.phase4_apply_gateway_payment')) {
+            const isReplay = executed.filter((e) => e.sql.includes('phase4_apply_gateway_payment')).length > 1;
+            return {
+              rows: [{ duplicate: isReplay, period_id: '00000000-0000-4000-8000-000000000099' }]
+            };
+          }
+          return { rows: [] };
+        },
+        release: () => undefined
+      })
+    };
+
+    const port = createGatewayBillingPort(fakePool as never);
+    const first = await port.applyCapturedPayment({
+      provider: 'razorpay',
+      providerEventId: 'evt_1',
+      tenantId: '00000000-0000-4000-8000-000000000001',
+      subscriptionId: '00000000-0000-4000-8000-000000000002',
+      planVersionId: '00000000-0000-4000-8000-000000000003',
+      targetCycle: '2027-01',
+      amountPaise: '49900'
+    });
+    expect(first).toEqual({
+      duplicate: false,
+      periodId: '00000000-0000-4000-8000-000000000099'
+    });
+
+    const replay = await port.applyCapturedPayment({
+      provider: 'razorpay',
+      providerEventId: 'evt_1',
+      tenantId: '00000000-0000-4000-8000-000000000001',
+      subscriptionId: '00000000-0000-4000-8000-000000000002',
+      planVersionId: '00000000-0000-4000-8000-000000000003',
+      targetCycle: '2027-01',
+      amountPaise: '49900'
+    });
+    expect(replay).toEqual({
+      duplicate: true,
+      periodId: '00000000-0000-4000-8000-000000000099'
+    });
+    expect(executed.some((e) => e.sql.includes('INSERT INTO public.saas_payments'))).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ import {
   DryRunNotificationAdapter,
   processOutboxNotification,
   readPhase8NotificationsConfig,
+  WorkerRuntime,
   type OutboxJobRecord
 } from '@gym-erp/server/worker';
 import { createNotificationOutboxPort } from '../../apps/worker/src/main.js';
@@ -181,5 +182,127 @@ describe('Milestone 3: Production Worker Notification Outbox & Expiry Reminders'
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).toContain('TO app_worker');
     expect(workerMain).toContain('FOR UPDATE SKIP LOCKED');
+  });
+
+  it('keeps WorkerRuntime healthy after SENT, SUPPRESSED, PENDING retry, and DEAD_LETTER transitions while rejecting stale lease_fence', async () => {
+    for (const scenario of ['SENT', 'SUPPRESSED', 'RETRY', 'DEAD_LETTER', 'STALE_FENCE'] as const) {
+      let producerCalls = 0;
+      let fenceForMutation = scenario === 'STALE_FENCE' ? 99 : 2;
+      const fakePool = {
+        query: async (sql: string) => {
+          if (sql.includes('phase6_enqueue_expiry_reminders')) {
+            producerCalls++;
+            return { rows: [{ enqueued: 1 }] };
+          }
+          if (sql.includes('phase6_worker_member_dispatch_eligibility')) {
+            return {
+              rows: [
+                scenario === 'SUPPRESSED'
+                  ? { eligible: false, reason: 'MEMBER_ARCHIVED' }
+                  : { eligible: true, reason: 'ELIGIBLE' }
+              ]
+            };
+          }
+          return { rows: [] };
+        },
+        connect: async () => ({
+          query: async (sql: string, values?: unknown[]) => {
+            if (sql.includes('FROM candidate')) {
+              return {
+                rows: [
+                  {
+                    id: sampleJob.id,
+                    tenant_id: sampleJob.tenantId,
+                    member_id: sampleJob.memberId,
+                    membership_id: sampleJob.membershipId,
+                    channel: 'WHATSAPP',
+                    template_key: 'membership_expiring_3d',
+                    dedupe_key: sampleJob.dedupeKey,
+                    payload_json: { recipient: '+919876543210', params: sampleJob.params },
+                    lease_fence: 2,
+                    lease_expires_at: new Date(Date.now() + 30_000),
+                    attempts: scenario === 'DEAD_LETTER' ? 5 : 1,
+                    max_attempts: 5
+                  }
+                ]
+              };
+            }
+            if (sql.includes('SELECT id FROM public.notification_outbox')) {
+              return { rowCount: 1, rows: [{ id: sampleJob.id }] };
+            }
+            if (sql.includes('UPDATE public.notification_outbox') && values && values.length >= 3) {
+              const matched = values[2] === fenceForMutation;
+              return { rowCount: matched ? 1 : 0, rows: [] };
+            }
+            return { rowCount: 0, rows: [] };
+          },
+          release: () => undefined
+        })
+      };
+
+      const port = createNotificationOutboxPort(fakePool as never);
+      port.recordHeartbeat = async () => undefined;
+
+      const runtime = new WorkerRuntime({
+        workerId: 'w-1',
+        pollIntervalMs: 1000,
+        leaseTtlMs: 30_000,
+        drainTimeoutMs: 5_000,
+        port,
+        closeResources: async () => undefined,
+        onJob: async (lease) => {
+          const cached = port.getCachedJob?.(lease.jobId);
+          if (!cached) return;
+          await processOutboxNotification({
+            workerId: 'w-1',
+            job: cached,
+            eligibility: { check: (t, m) => port.checkEligibility(t, m) },
+            dispatcher:
+              scenario === 'RETRY' || scenario === 'DEAD_LETTER'
+                ? {
+                    send: async () => {
+                      throw new Error('provider_down');
+                    }
+                  }
+                : new DryRunNotificationAdapter(),
+            leaseControl: {
+              suppressJob: (id, w, f, r) => port.suppressJob(id, w, f, r),
+              completeJob: (id, w, f) => port.completeJob(id, w, f),
+              failJobForRetry: (id, w, f, e, b) => port.failOutboxJob(id, w, f, e, b)
+            }
+          });
+        }
+      });
+      (runtime as unknown as { running: boolean }).running = true;
+      await runtime.tick();
+
+      expect(producerCalls).toBe(1);
+      if (scenario === 'STALE_FENCE') {
+        expect(runtime.isHealthy()).toBe(false);
+      } else {
+        expect(runtime.isHealthy()).toBe(true);
+      }
+      fenceForMutation = 2;
+    }
+  });
+
+  it('registers 0004_notification_outbox_producer in phase6 journal with dedupe ON CONFLICT and app_worker grant', () => {
+    const sqlPath = path.resolve(
+      process.cwd(),
+      'packages/database/phase6/0004_notification_outbox_producer.sql'
+    );
+    const journalPath = path.resolve(
+      process.cwd(),
+      'packages/database/phase6/meta/_journal.json'
+    );
+    const sql = fs.readFileSync(sqlPath, 'utf8');
+    const journal = JSON.parse(fs.readFileSync(journalPath, 'utf8')) as {
+      entries: Array<{ tag: string }>;
+    };
+
+    expect(journal.entries.some((e) => e.tag === '0004_notification_outbox_producer')).toBe(true);
+    expect(sql).toContain('SECURITY DEFINER SET search_path = pg_catalog');
+    expect(sql).toContain('ON CONFLICT (tenant_id, dedupe_key) DO NOTHING');
+    expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.phase6_enqueue_expiry_reminders(date) TO app_worker');
   });
 });
